@@ -35,13 +35,17 @@ Um único canvas WebGL desenha tudo, então a prévia ao vivo é idêntica à fo
 1. Coloque um PNG com fundo transparente em `public/effects/`.
 2. Em `filtrosConfig.js`, copie um item de `effects`, mude `id`, `label` e `src`.
 3. Ajuste `position` (cm a partir do centro da cabeça), `size` e `rotation`.
-4. Abra o app com `?debug=1` para ver a malha de oclusão em verde e acertar o encaixe.
+4. Abra o app com `?calibrar=1`: aparecem controles ao vivo (x, y, z, largura, altura, inclinação) e o botão **Copiar JSON**, que gera a linha pronta para colar em `filtrosConfig.js`. Com `?debug=1` para ver a malha de oclusão em verde e acertar o encaixe.
 
 O efeito **Aniversariante** já está declarado, mas desligado. Salve o rosto recortado como `public/effects/aniversariante.png` e troque `enabled: false` por `true`.
 
 ### Molduras
 
 PNG ou SVG em retrato (1080x1920) com o centro transparente em `public/frames/`, e um item novo em `frames`. A "Revelada" tem o texto "PEDRO 18" dentro do arquivo `public/frames/revelada.svg`; edite lá se o título mudar.
+
+### Recuperar publicações antigas
+
+No painel `/?admin=drive`, o botão **Recuperar publicações antigas do Drive** lê os arquivos do app no Drive (originais e prévias ligados pelo `upload_group`) e recria as linhas que faltam no banco. Nada é apagado. Publicações sem dono conhecido ficam vinculadas ao primeiro usuário existente.
 
 ## Variáveis de ambiente (Vercel)
 

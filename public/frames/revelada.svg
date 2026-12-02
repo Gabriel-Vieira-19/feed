@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920" viewBox="0 0 1080 1920">
-  <path fill="#f2f4ff" fill-rule="evenodd" d="M0 0 H1080 V1920 H0 Z M56 56 V1610 H1024 V56 Z"/>
-  <rect x="56" y="56" width="968" height="1554" fill="none" stroke="#12142b" stroke-opacity="0.12" stroke-width="3"/>
-  <text x="540" y="1768" text-anchor="middle" font-family="'Arial Black', Impact, Helvetica, Arial, sans-serif" font-weight="900" font-size="104" fill="#12142b">PEDRO 18</text>
-  <circle cx="294" cy="1850" r="9" fill="#f0338f"/>
-  <circle cx="540" cy="1850" r="9" fill="#4d6bff"/>
-  <circle cx="786" cy="1850" r="9" fill="#ffd45e"/>
+  <path fill="#f5efdf" fill-rule="evenodd" d="M0 0 H1080 V1920 H0 Z M56 56 V1610 H1024 V56 Z"/>
+  <rect x="56" y="56" width="968" height="1554" fill="none" stroke="#071a33" stroke-opacity="0.12" stroke-width="3"/>
+  <text x="540" y="1768" text-anchor="middle" font-family="'Arial Black', Impact, Helvetica, Arial, sans-serif" font-weight="900" font-size="104" fill="#071a33">PEDRO 18</text>
+  <circle cx="294" cy="1850" r="9" fill="#d8b36a"/>
+  <circle cx="540" cy="1850" r="9" fill="#1c4a7d"/>
+  <circle cx="786" cy="1850" r="9" fill="#ead39d"/>
 </svg>

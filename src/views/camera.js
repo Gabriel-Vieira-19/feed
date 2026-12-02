@@ -22,7 +22,9 @@ function chip({ id, label, group, thumb, swatch, pressed }) {
 }
 
 export async function openCamera({ restore = null, onPublished = () => {} } = {}) {
-  const debug = new URLSearchParams(location.search).has("debug");
+  const query = new URLSearchParams(location.search);
+  const calibrating = query.has("calibrar");
+  const debug = query.has("debug") || calibrating;
   const effects = getEnabledEffects();
 
   const root = document.createElement("div");
@@ -57,6 +59,7 @@ export async function openCamera({ restore = null, onPublished = () => {} } = {}
   const flipButton = root.querySelector('[data-act="flip"]');
 
   let studio = null;
+  let stopCalibration = null;
   let closed = false;
   let mode = "photo"; // "photo" | "boomerang"
   let panel = "filters";
@@ -98,6 +101,7 @@ export async function openCamera({ restore = null, onPublished = () => {} } = {}
     document.removeEventListener("visibilitychange", onVisibility);
     document.removeEventListener("keydown", onKey);
     if (reviewUrl) URL.revokeObjectURL(reviewUrl);
+    stopCalibration?.();
     studio?.dispose();
     root.remove();
     document.documentElement.style.overflow = "";
@@ -234,10 +238,13 @@ export async function openCamera({ restore = null, onPublished = () => {} } = {}
         });
         capture = { blob: result.blob, mediaType: "boomerang", uploadGroupId: uuid(), durationMs: result.durationMs, width: result.width, height: result.height };
       }
-      await savePendingCapture(
-        new File([capture.blob], capture.mediaType === "photo" ? "foto.jpg" : "boomerang", { type: capture.blob.type }),
-        { mediaType: capture.mediaType, uploadGroupId: capture.uploadGroupId, durationMs: capture.durationMs, width: capture.width, height: capture.height },
-      );
+      // Cópia de segurança em segundo plano: nunca pode travar a tela de revisão (o IndexedDB do iOS às vezes não responde).
+      try {
+        savePendingCapture(
+          new File([capture.blob], capture.mediaType === "photo" ? "foto.jpg" : "boomerang", { type: capture.blob.type }),
+          { mediaType: capture.mediaType, uploadGroupId: capture.uploadGroupId, durationMs: capture.durationMs, width: capture.width, height: capture.height },
+        ).catch(() => {});
+      } catch { /* sem cópia local */ }
       showNote("");
       recBar.style.width = "0";
       busy = false;
@@ -374,6 +381,10 @@ export async function openCamera({ restore = null, onPublished = () => {} } = {}
       showNote("");
       layoutStage();
       renderControls();
+      if (calibrating && !stopCalibration) {
+        const { mountCalibration } = await import("./calibrar.js");
+        stopCalibration = mountCalibration(root, studio);
+      }
     } catch (error) {
       console.error(error);
       showNote("");
@@ -414,7 +425,7 @@ export async function openCamera({ restore = null, onPublished = () => {} } = {}
       if (!file) return;
       if (!file.type.startsWith("image/")) return toast("Escolha uma imagem.", "error");
       capture = { blob: file, mediaType: "photo", uploadGroupId: uuid() };
-      await savePendingCapture(file, { mediaType: "photo", uploadGroupId: capture.uploadGroupId });
+      savePendingCapture(file, { mediaType: "photo", uploadGroupId: capture.uploadGroupId }).catch(() => {});
       flipButton.hidden = true;
       showReview();
     });

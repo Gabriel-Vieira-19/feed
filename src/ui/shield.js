@@ -38,15 +38,18 @@ export function initScreenshotProtection() {
   element.setAttribute("aria-hidden", "true");
   document.body.appendChild(element);
 
-  window.addEventListener("blur", show, true);
-  window.addEventListener("focus", () => hide(220), true);
-  window.addEventListener("pagehide", show, true);
-  window.addEventListener("beforeprint", show, true);
-  window.addEventListener("afterprint", () => hide(220), true);
+  // Só reage ao foco da JANELA. Em fase de captura, blur/focus de qualquer botão ou input
+  // também chegavam aqui e a película cobria a tela, engolindo o primeiro toque.
+  window.addEventListener("blur", event => { if (event.target === window) show(); });
+  window.addEventListener("focus", event => { if (event.target === window) hide(220); });
+  window.addEventListener("pagehide", show);
+  window.addEventListener("pageshow", () => hide(120));
+  window.addEventListener("beforeprint", show);
+  window.addEventListener("afterprint", () => hide(220));
 
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) show();
-    else if (document.hasFocus()) hide(220);
+    else hide(220);
   }, true);
 
   const onKey = event => {
@@ -68,5 +71,5 @@ export function initScreenshotProtection() {
     if (event.target.closest?.("img, video, canvas")) event.preventDefault();
   });
 
-  if (document.hidden || !document.hasFocus()) show();
+  if (document.hidden) show();
 }

@@ -330,3 +330,24 @@ export async function listAppFilesCreatedBefore(accessToken, isoDate) {
   } while (pageToken);
   return files;
 }
+
+/** Todos os arquivos do app no Drive (qualquer data), com mimeType, para recuperar publicações antigas. */
+export async function listAllAppFiles(accessToken) {
+  const files = [];
+  let pageToken = "";
+  do {
+    const params = new URLSearchParams({
+      q: `trashed = false and appProperties has { key='app_id' and value='pedro_momentos' }`,
+      spaces: "drive",
+      pageSize: "1000",
+      orderBy: "createdTime asc",
+      fields: "nextPageToken,files(id,name,size,mimeType,createdTime,appProperties)",
+    });
+    if (pageToken) params.set("pageToken", pageToken);
+    const response = await driveFetch(`/files?${params.toString()}`, accessToken);
+    const data = await response.json();
+    files.push(...(data.files || []));
+    pageToken = String(data.nextPageToken || "");
+  } while (pageToken);
+  return files;
+}

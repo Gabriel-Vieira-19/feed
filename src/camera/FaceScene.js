@@ -122,6 +122,7 @@ export class FaceScene {
       const [rx = 0, ry = 0, rz = 0] = layer.rotation || [];
       mesh.rotation.set(THREE.MathUtils.degToRad(rx), THREE.MathUtils.degToRad(ry), THREE.MathUtils.degToRad(rz));
       mesh.renderOrder = 10;
+      mesh.userData.layer = layer;
       this.layersGroup.add(mesh);
     }
     this.layerCount = loaded.length;
@@ -167,6 +168,19 @@ export class FaceScene {
     this.head.matrix.compose(this.position, this.quaternion, this.scale);
     this.head.matrixWorldNeedsUpdate = true;
     this.head.visible = true;
+  }
+
+  /** Ajuste ao vivo (modo ?calibrar=1). spec: { position, size, rotation } de uma camada. */
+  tweakLayer(index, spec) {
+    const mesh = this.layersGroup.children[index];
+    if (!mesh) return;
+    const [x, y, z] = spec.position;
+    mesh.position.set(x, y, z);
+    const [rx = 0, ry = 0, rz = 0] = spec.rotation || [];
+    mesh.rotation.set(THREE.MathUtils.degToRad(rx), THREE.MathUtils.degToRad(ry), THREE.MathUtils.degToRad(rz));
+    const [w, h] = spec.size;
+    mesh.geometry.dispose();
+    mesh.geometry = new THREE.PlaneGeometry(w, h);
   }
 
   hide() {

@@ -138,19 +138,19 @@ export const filtrosConfig = {
       id: "chapeu",
       label: "Chapéu de festa",
       thumb: "/effects/chapeu.svg",
-      layers: [{ src: "/effects/chapeu.svg", position: [1.5, 13.5, -1], size: [11, 15], rotation: [0, 0, -8], behindHead: true }],
+      layers: [{ src: "/effects/chapeu.svg", position: [0.8, 14.8, 2.5], size: [11, 15], rotation: [-8, 0, -8], behindHead: true }],
     },
     {
       id: "oculos",
       label: "Óculos 18",
       thumb: "/effects/oculos.svg",
-      layers: [{ src: "/effects/oculos.svg", position: [0, 2.6, 5.2], size: [15, 6.2], rotation: [0, 0, 0], behindHead: true }],
+      layers: [{ src: "/effects/oculos.svg", position: [0, 2.9, 5.0], size: [14.5, 6], rotation: [0, 0, 0], behindHead: true }],
     },
     {
       id: "coroa",
       label: "Coroa",
       thumb: "/effects/coroa.svg",
-      layers: [{ src: "/effects/coroa.svg", position: [0, 11.5, 0.5], size: [14, 8], rotation: [0, 0, 0], behindHead: true }],
+      layers: [{ src: "/effects/coroa.svg", position: [0, 11.6, 3.0], size: [14, 8], rotation: [0, 0, 0], behindHead: true }],
     },
     {
       id: "plaquinha",

@@ -62,6 +62,7 @@ export function mountAdmin(root) {
           <div class="admin-row">
             <button id="cleanup" class="btn btn-ghost" type="button">Limpar uploads abandonados</button>
             <button id="lock" class="btn btn-ghost" type="button">Tornar originais antigos privados</button>
+            <button id="import" class="btn btn-ghost" type="button">Recuperar publicações antigas do Drive</button>
           </div>
         </section>
 
@@ -106,7 +107,7 @@ export function mountAdmin(root) {
     try {
       const module = await import("qrcode");
       const toCanvas = module.toCanvas || module.default?.toCanvas;
-      await toCanvas(canvas, `${location.origin}/`, { width: 220, margin: 2, color: { dark: "#12142b", light: "#ffffff" } });
+      await toCanvas(canvas, `${location.origin}/`, { width: 220, margin: 2, color: { dark: "#071a33", light: "#ffffff" } });
       root.querySelector("#qr-download").onclick = () => {
         const link = document.createElement("a");
         link.href = canvas.toDataURL("image/png");
@@ -160,6 +161,23 @@ export function mountAdmin(root) {
     try {
       const data = await adminFetch("/api/cleanup-abandoned", { method: "POST", body: "{}" });
       say(`Limpeza concluída: ${data.deleted || 0} arquivo(s) removido(s).`);
+      await load();
+    } catch (error) {
+      say(error.message);
+    }
+  };
+
+  root.querySelector("#import").onclick = async () => {
+    say("Procurando publicações antigas no Drive");
+    try {
+      const preview = await adminFetch("/api/admin-photo-action", { method: "POST", body: JSON.stringify({ action: "import", dryRun: true }) });
+      if (!preview.found) {
+        say(`Nada novo para recuperar. Arquivos do app no Drive: ${preview.driveFiles}. Sem identificação do app: ${preview.withoutGroup}. Ignorados: ${preview.skipped}.`);
+        return;
+      }
+      if (!confirm(`Encontrei ${preview.found} publicação(ões) para recuperar do Drive. Importar agora?`)) { say("Importação cancelada."); return; }
+      const data = await adminFetch("/api/admin-photo-action", { method: "POST", body: JSON.stringify({ action: "import" }) });
+      say(`${data.imported} publicação(ões) recuperada(s). Ignoradas: ${data.skipped}.`);
       await load();
     } catch (error) {
       say(error.message);

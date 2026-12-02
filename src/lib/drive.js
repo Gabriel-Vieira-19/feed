@@ -75,7 +75,7 @@ export async function createFeedPreview(blob) {
       const ctx = canvas.getContext("2d", { alpha: false });
       if (!ctx) throw new Error("Seu navegador não conseguiu preparar a prévia.");
       ctx.imageSmoothingQuality = "high";
-      ctx.fillStyle = "#12142b";
+      ctx.fillStyle = "#071a33";
       ctx.fillRect(0, 0, width, height);
       source.draw(ctx, width, height);
       result = await canvasToBlob(canvas, quality);
