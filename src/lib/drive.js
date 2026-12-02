@@ -1,73 +1,8 @@
 import { config } from "../config.js";
 import { getAccessToken } from "./supabase.js";
-import { fileStem, safeFilename, wait } from "./utils.js";
+import { wait } from "./utils.js";
 
-const PREVIEW_TYPE = "image/jpeg";
-const UPLOAD_DRAFTS_KEY = "pedro_momentos_upload_drafts_v2";
-const UPLOAD_DRAFT_MAX_AGE_MS = 24 * 60 * 60 * 1000;
-
-function fileFingerprint(file) {
-  return [
-    file.name || "foto",
-    Number(file.size || 0),
-    Number(file.lastModified || 0),
-    file.type || "application/octet-stream",
-  ].join("|");
-}
-
-function readUploadDrafts() {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(UPLOAD_DRAFTS_KEY) || "{}");
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
-    const now = Date.now();
-    const fresh = {};
-    for (const [key, value] of Object.entries(parsed)) {
-      if (value?.uploadGroupId && Number(value?.updatedAt || 0) > now - UPLOAD_DRAFT_MAX_AGE_MS) {
-        fresh[key] = value;
-      }
-    }
-    return fresh;
-  } catch {
-    return {};
-  }
-}
-
-function writeUploadDrafts(drafts) {
-  try {
-    localStorage.setItem(UPLOAD_DRAFTS_KEY, JSON.stringify(drafts));
-  } catch {
-    // Se o navegador bloquear localStorage, a proteção do servidor continua funcionando.
-  }
-}
-
-function getOrCreateUploadGroupId(file) {
-  const key = fileFingerprint(file);
-  const drafts = readUploadDrafts();
-  const existing = drafts[key];
-  if (existing?.uploadGroupId) {
-    drafts[key] = { ...existing, updatedAt: Date.now() };
-    writeUploadDrafts(drafts);
-    return existing.uploadGroupId;
-  }
-
-  const uploadGroupId = crypto.randomUUID();
-  drafts[key] = { uploadGroupId, updatedAt: Date.now() };
-  const trimmed = Object.fromEntries(
-    Object.entries(drafts)
-      .sort((a, b) => Number(b[1]?.updatedAt || 0) - Number(a[1]?.updatedAt || 0))
-      .slice(0, 12),
-  );
-  writeUploadDrafts(trimmed);
-  return uploadGroupId;
-}
-
-export function clearUploadRecovery(file) {
-  const key = fileFingerprint(file);
-  const drafts = readUploadDrafts();
-  if (!(key in drafts)) return;
-  delete drafts[key];
-  writeUploadDrafts(drafts);
-}
+const PHOTO_PREVIEW_TYPE = "image/jpeg";
 
 async function apiFetch(path, options = {}) {
   const token = await getAccessToken();
@@ -84,10 +19,12 @@ async function apiFetch(path, options = {}) {
   return data;
 }
 
-async function decodeImage(file) {
+/* ---------- prévia leve da foto para o feed ---------- */
+
+async function decodeImage(blob) {
   if ("createImageBitmap" in window) {
     try {
-      const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+      const bitmap = await createImageBitmap(blob, { imageOrientation: "from-image" });
       return {
         width: bitmap.width,
         height: bitmap.height,
@@ -95,11 +32,10 @@ async function decodeImage(file) {
         close() { bitmap.close?.(); },
       };
     } catch {
-      // Safari/formatos específicos podem cair no fallback abaixo.
+      // Safari com alguns formatos cai no fallback abaixo.
     }
   }
-
-  const url = URL.createObjectURL(file);
+  const url = URL.createObjectURL(blob);
   try {
     const image = new Image();
     image.decoding = "async";
@@ -118,79 +54,63 @@ async function decodeImage(file) {
 
 function canvasToBlob(canvas, quality) {
   return new Promise((resolve, reject) => {
-    canvas.toBlob(blob => {
-      if (!blob) reject(new Error("Não foi possível gerar a prévia da foto."));
-      else resolve(blob);
-    }, PREVIEW_TYPE, quality);
+    canvas.toBlob(blob => (blob ? resolve(blob) : reject(new Error("Não foi possível gerar a prévia."))), PHOTO_PREVIEW_TYPE, quality);
   });
 }
 
-export async function createFeedPreview(file) {
-  const source = await decodeImage(file);
+export async function createFeedPreview(blob) {
+  const source = await decodeImage(blob);
   try {
     if (!source.width || !source.height) throw new Error("Não foi possível ler as dimensões da foto.");
-
     let maxDimension = 1600;
     let quality = 0.86;
-    let blob = null;
-    let width = 0;
-    let height = 0;
-
+    let result = null;
     for (let attempt = 0; attempt < 5; attempt += 1) {
       const scale = Math.min(1, maxDimension / Math.max(source.width, source.height));
-      width = Math.max(1, Math.round(source.width * scale));
-      height = Math.max(1, Math.round(source.height * scale));
-
+      const width = Math.max(1, Math.round(source.width * scale));
+      const height = Math.max(1, Math.round(source.height * scale));
       const canvas = document.createElement("canvas");
       canvas.width = width;
       canvas.height = height;
       const ctx = canvas.getContext("2d", { alpha: false });
-      if (!ctx) throw new Error("Seu navegador não conseguiu preparar a prévia da foto.");
-      ctx.imageSmoothingEnabled = true;
+      if (!ctx) throw new Error("Seu navegador não conseguiu preparar a prévia.");
       ctx.imageSmoothingQuality = "high";
-      ctx.fillStyle = "#071a33";
+      ctx.fillStyle = "#12142b";
       ctx.fillRect(0, 0, width, height);
       source.draw(ctx, width, height);
-      blob = await canvasToBlob(canvas, quality);
+      result = await canvasToBlob(canvas, quality);
       canvas.width = 1;
       canvas.height = 1;
-
-      if (blob.size <= config.previewMaxBytes) break;
+      if (result.size <= config.previewMaxBytes) break;
       quality = Math.max(0.66, quality - 0.08);
       maxDimension = Math.max(1000, Math.round(maxDimension * 0.86));
     }
-
-    if (!blob || blob.size > config.previewMaxBytes) {
-      throw new Error("A foto é muito complexa para gerar uma prévia leve. Tente outra foto.");
-    }
-
-    return {
-      blob,
-      width: source.width,
-      height: source.height,
-      previewWidth: width,
-      previewHeight: height,
-    };
+    if (!result || result.size > config.previewMaxBytes) throw new Error("A foto é complexa demais para uma prévia leve. Tire outra.");
+    return { blob: result, width: source.width, height: source.height };
   } finally {
     source.close();
   }
 }
 
-async function createUploadSession({ kind, file, uploadGroupId, displayName }) {
-  const filename = kind === "preview"
-    ? `${fileStem(file.name || "foto")}-preview.jpg`
-    : safeFilename(file.name || `foto-${Date.now()}.jpg`);
+/* ---------- upload em blocos pelo servidor ---------- */
 
+function extensionFromMime(mimeType) {
+  const mime = String(mimeType || "").split(";")[0].trim().toLowerCase();
+  if (mime === "video/mp4") return "mp4";
+  if (mime === "video/webm") return "webm";
+  if (mime === "image/png") return "png";
+  if (mime === "image/webp") return "webp";
+  return "jpg";
+}
+
+function baseMime(mimeType) {
+  return String(mimeType || "").split(";")[0].trim().toLowerCase() || "application/octet-stream";
+}
+
+async function createUploadSession({ kind, mediaType, uploadGroupId, filename, mimeType, size }) {
   return apiFetch("/api/drive-upload-session", {
     method: "POST",
-    body: JSON.stringify({
-      kind,
-      uploadGroupId,
-      filename,
-      mimeType: kind === "preview" ? PREVIEW_TYPE : (file.type || "application/octet-stream"),
-      size: file.size,
-      displayName,
-    }),
+    body: JSON.stringify({ kind, mediaType, uploadGroupId, filename, mimeType: baseMime(mimeType), size }),
   });
 }
 
@@ -201,19 +121,14 @@ async function proxyUploadRequest(sessionUrl, { body = null, contentType = "appl
     "X-Drive-Session-Url": sessionUrl,
     "Content-Range": contentRange,
   };
-  if (body) headers["Content-Type"] = contentType || "application/octet-stream";
+  if (body) headers["Content-Type"] = contentType;
 
   let response;
   try {
-    response = await fetch("/api/drive-upload-proxy", {
-      method: "PUT",
-      headers,
-      body,
-    });
+    response = await fetch("/api/drive-upload-proxy", { method: "PUT", headers, body });
   } catch {
-    throw new Error("Não foi possível alcançar o servidor de upload. Verifique sua conexão e tente novamente.");
+    throw new Error("Não foi possível alcançar o servidor de upload. Verifique sua conexão.");
   }
-
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.error || `Falha no envio (${response.status}).`);
   return data;
@@ -225,35 +140,31 @@ async function queryUploadOffset(sessionUrl, total) {
   return { complete: false, next: Number.isInteger(result.next) ? result.next : 0 };
 }
 
-export async function uploadFileResumable(sessionUrl, file, onProgress) {
+async function uploadBlobResumable(sessionUrl, blob, onProgress) {
   let offset = 0;
-  let retryCount = 0;
-  const total = file.size;
+  let retries = 0;
+  const total = blob.size;
 
   while (offset < total) {
-    if (!navigator.onLine) throw new Error("Você está sem conexão. Quando a internet voltar, toque em publicar novamente.");
+    if (!navigator.onLine) throw new Error("Você está sem conexão. Quando a internet voltar, toque em publicar de novo.");
     const end = Math.min(total, offset + config.uploadChunkBytes);
-    const chunk = file.slice(offset, end);
-
     try {
       const result = await proxyUploadRequest(sessionUrl, {
-        body: chunk,
-        contentType: file.type || "application/octet-stream",
+        body: blob.slice(offset, end),
+        contentType: blob.type || "application/octet-stream",
         contentRange: `bytes ${offset}-${end - 1}/${total}`,
       });
-
       if (result.complete) {
         onProgress?.(1);
         return result.metadata;
       }
-
       offset = Number.isInteger(result.next) ? result.next : end;
-      retryCount = 0;
+      retries = 0;
       onProgress?.(Math.min(0.99, offset / total));
     } catch (error) {
-      retryCount += 1;
-      if (retryCount > 4 || !navigator.onLine) throw error;
-      await wait(500 * 2 ** (retryCount - 1));
+      retries += 1;
+      if (retries > 4 || !navigator.onLine) throw error;
+      await wait(500 * 2 ** (retries - 1));
       const status = await queryUploadOffset(sessionUrl, total);
       if (status.complete) return status.metadata;
       offset = status.next;
@@ -262,81 +173,86 @@ export async function uploadFileResumable(sessionUrl, file, onProgress) {
 
   const status = await queryUploadOffset(sessionUrl, total);
   if (status.complete) return status.metadata;
-  throw new Error("O Google Drive não confirmou o término do upload.");
+  throw new Error("O Google Drive não confirmou o fim do upload.");
 }
 
-async function uploadOrReuse(session, file, onProgress) {
+async function uploadOrReuse(session, blob, onProgress) {
   if (session?.alreadyUploaded && session?.file?.id) {
     onProgress?.(1);
     return session.file;
   }
   if (!session?.sessionUrl) throw new Error("O servidor não devolveu uma sessão de upload válida.");
-  return uploadFileResumable(session.sessionUrl, file, onProgress);
+  return uploadBlobResumable(session.sessionUrl, blob, onProgress);
 }
 
-export async function uploadPhotoToDrive(file, displayName, onProgress) {
-  const uploadGroupId = getOrCreateUploadGroupId(file);
+/**
+ * Publica uma captura (foto ou boomerang).
+ * capture: { blob, mediaType: "photo"|"boomerang", uploadGroupId, durationMs?, width?, height? }
+ * Repetir a chamada com o mesmo uploadGroupId reaproveita o que já chegou ao Drive.
+ */
+export async function publishCapture(capture, onProgress) {
+  const { blob, mediaType, uploadGroupId } = capture;
+  const mime = baseMime(blob.type);
+  const stamp = new Date().toISOString().replace(/[-:T.Z]/g, "").slice(0, 14);
+  const prefix = mediaType === "boomerang" ? "boomerang" : "foto";
+  const originalName = `${prefix}-${stamp}.${extensionFromMime(mime)}`;
 
-  onProgress?.({ label: "Preparando a prévia…", value: 0.03 });
-  const previewData = await createFeedPreview(file);
-  const previewFile = new File(
-    [previewData.blob],
-    `${fileStem(file.name || "foto")}-preview.jpg`,
-    { type: PREVIEW_TYPE, lastModified: file.lastModified || Date.now() },
-  );
+  let previewBlob;
+  let previewName;
+  let width = capture.width || null;
+  let height = capture.height || null;
 
-  onProgress?.({ label: "Verificando envio anterior…", value: 0.08 });
+  if (mediaType === "boomerang") {
+    // O boomerang já é leve (poucos segundos): a prévia é o mesmo vídeo.
+    if (blob.size > config.previewMaxBytes) throw new Error("O boomerang ficou pesado demais. Grave outro.");
+    previewBlob = blob;
+    previewName = `${prefix}-${stamp}-preview.${extensionFromMime(mime)}`;
+  } else {
+    onProgress?.({ label: "Preparando a prévia", value: 0.03 });
+    const preview = await createFeedPreview(blob);
+    previewBlob = preview.blob;
+    previewName = `${prefix}-${stamp}-preview.jpg`;
+    width = preview.width;
+    height = preview.height;
+  }
+
+  onProgress?.({ label: "Verificando envio anterior", value: 0.08 });
   const [originalSession, previewSession] = await Promise.all([
-    createUploadSession({ kind: "original", file, uploadGroupId, displayName }),
-    createUploadSession({ kind: "preview", file: previewFile, uploadGroupId, displayName }),
+    createUploadSession({ kind: "original", mediaType, uploadGroupId, filename: originalName, mimeType: mime, size: blob.size }),
+    createUploadSession({ kind: "preview", mediaType, uploadGroupId, filename: previewName, mimeType: previewBlob.type, size: previewBlob.size }),
   ]);
 
-  onProgress?.({
-    label: originalSession.alreadyUploaded ? "Foto original já enviada. Reaproveitando…" : "Enviando foto original…",
-    value: originalSession.alreadyUploaded ? 0.74 : 0.12,
+  const original = await uploadOrReuse(originalSession, blob, ratio => {
+    onProgress?.({ label: "Enviando o original", value: 0.12 + ratio * 0.62 });
   });
-  const original = await uploadOrReuse(originalSession, file, ratio => {
-    onProgress?.({ label: "Enviando foto original…", value: 0.12 + ratio * 0.62 });
-  });
-
-  onProgress?.({
-    label: previewSession.alreadyUploaded ? "Prévia já enviada. Reaproveitando…" : "Enviando prévia…",
-    value: previewSession.alreadyUploaded ? 0.92 : 0.76,
-  });
-  const preview = await uploadOrReuse(previewSession, previewFile, ratio => {
-    onProgress?.({ label: "Enviando prévia…", value: 0.76 + ratio * 0.16 });
+  const preview = await uploadOrReuse(previewSession, previewBlob, ratio => {
+    onProgress?.({ label: "Enviando a prévia", value: 0.76 + ratio * 0.16 });
   });
 
-  onProgress?.({ label: "Publicando no feed…", value: 0.94 });
+  onProgress?.({ label: "Publicando no feed", value: 0.94 });
   const published = await apiFetch("/api/photo-publish", {
     method: "POST",
     body: JSON.stringify({
       uploadGroupId,
+      mediaType,
       originalFileId: original.id,
       previewFileId: preview.id,
-      width: previewData.width,
-      height: previewData.height,
+      durationMs: capture.durationMs || null,
+      width,
+      height,
     }),
   });
 
-  onProgress?.({ label: "Publicado!", value: 1 });
-  return {
-    ...published.photo,
-    preview_url: `/api/media?photo=${encodeURIComponent(published.photo.id)}`,
-  };
+  onProgress?.({ label: "Publicado", value: 1 });
+  return { ...published.photo, preview_url: `/api/media?photo=${encodeURIComponent(published.photo.id)}` };
 }
 
-function extensionFromMime(mimeType) {
-  if (mimeType === "image/png") return "png";
-  if (mimeType === "image/webp") return "webp";
-  if (mimeType === "image/heic" || mimeType === "image/heif") return "heic";
-  return "jpg";
-}
+/* ---------- download do original (somente do próprio autor) ---------- */
 
-export async function downloadOriginalPhoto(photo, onProgress) {
-  if (!photo?.id || !photo?.size_bytes) throw new Error("Dados da foto original indisponíveis.");
+export async function downloadOriginal(photo, onProgress) {
+  if (!photo?.id || !photo?.size_bytes) throw new Error("Dados do original indisponíveis.");
   const total = Number(photo.size_bytes);
-  if (!Number.isFinite(total) || total <= 0 || total > config.maxPhotoBytes) throw new Error("Tamanho da foto inválido.");
+  if (!Number.isFinite(total) || total <= 0 || total > config.maxPhotoBytes) throw new Error("Tamanho do arquivo inválido.");
 
   const token = await getAccessToken();
   const chunks = [];
@@ -349,21 +265,17 @@ export async function downloadOriginalPhoto(photo, onProgress) {
     });
     if (!response.ok) {
       const data = await response.json().catch(() => ({}));
-      throw new Error(data.error || `Falha ao baixar a foto (${response.status}).`);
+      throw new Error(data.error || `Falha ao baixar (${response.status}).`);
     }
-    const blob = await response.blob();
-    if (!blob.size) throw new Error("O servidor devolveu um bloco vazio da foto.");
-    chunks.push(blob);
-    offset += blob.size;
+    const chunk = await response.blob();
+    if (!chunk.size) throw new Error("O servidor devolveu um bloco vazio.");
+    chunks.push(chunk);
+    offset += chunk.size;
     onProgress?.(Math.min(1, offset / total));
   }
 
-  const mimeType = photo.mime_type || chunks[0]?.type || "image/jpeg";
-  const finalBlob = new Blob(chunks, { type: mimeType });
-  const base = String(photo.original_name || `pedro-momentos-${photo.id.slice(0, 8)}`)
-    .replace(/\.[^.]+$/, "")
-    .replace(/[^a-zA-Z0-9-_ ]+/g, "-")
-    .trim() || `pedro-momentos-${photo.id.slice(0, 8)}`;
-  const filename = `${base}.${extensionFromMime(mimeType)}`;
-  return { blob: finalBlob, filename };
+  const mimeType = baseMime(photo.mime_type || chunks[0]?.type);
+  const prefix = photo.media_type === "boomerang" ? "boomerang" : "foto";
+  const filename = `${config.eventTitle.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "festa"}-${prefix}-${photo.id.slice(0, 8)}.${extensionFromMime(mimeType)}`;
+  return { blob: new Blob(chunks, { type: mimeType }), filename };
 }

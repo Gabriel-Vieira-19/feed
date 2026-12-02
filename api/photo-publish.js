@@ -1,6 +1,7 @@
 import { ensureDriveFolders, getDriveAccessToken, getDriveFile } from "../server/google-drive.js";
 import { handleError, json, methodNotAllowed, readJson } from "../server/http.js";
 import { getAdminSupabase, requireUser } from "../server/supabase-admin.js";
+import { MAX_BOOMERANG_MS, MAX_PREVIEW_BYTES, MEDIA_BOOMERANG, normalizeMime, parseMediaType, validateUploadMime } from "../server/media-types.js";
 
 function isUuid(value) {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(value || ""));
@@ -19,7 +20,7 @@ function verifyFile(file, { userId, uploadGroupId, kind, folderId }) {
   );
 }
 
-const PUBLIC_FIELDS = "id,user_id,display_name,original_name,mime_type,size_bytes,width,height,likes_count,created_at";
+const PUBLIC_FIELDS = "id,user_id,display_name,original_name,mime_type,size_bytes,width,height,likes_count,created_at,media_type,duration_ms";
 
 export default async function handler(req, res) {
   if (req.method !== "POST") return methodNotAllowed(res, ["POST"]);
@@ -29,6 +30,10 @@ export default async function handler(req, res) {
     const uploadGroupId = String(body.uploadGroupId || "");
     const originalFileId = String(body.originalFileId || "");
     const previewFileId = String(body.previewFileId || "");
+    const mediaType = parseMediaType(body.mediaType);
+    const durationMs = mediaType === MEDIA_BOOMERANG
+      ? Math.min(MAX_BOOMERANG_MS, Math.max(0, Math.round(Number(body.durationMs) || 0))) || null
+      : null;
     if (!isUuid(uploadGroupId) || !originalFileId || !previewFileId) {
       const error = new Error("Dados da publicação inválidos."); error.statusCode = 400; throw error;
     }
@@ -63,8 +68,14 @@ export default async function handler(req, res) {
 
     const originalSize = Number(original.size || 0);
     const previewSize = Number(preview.size || 0);
-    if (!originalSize || !previewSize || previewSize > 2 * 1024 * 1024) {
+    if (!originalSize || !previewSize || previewSize > MAX_PREVIEW_BYTES) {
       const error = new Error("Arquivos de upload inválidos."); error.statusCode = 400; throw error;
+    }
+    if (
+      !validateUploadMime({ kind: "original", mediaType, mimeType: original.mimeType }) ||
+      !validateUploadMime({ kind: "preview", mediaType, mimeType: preview.mimeType })
+    ) {
+      const error = new Error("O tipo dos arquivos não corresponde à publicação."); error.statusCode = 400; throw error;
     }
 
     const { data: profile, error: profileError } = await supabase
@@ -84,7 +95,9 @@ export default async function handler(req, res) {
       original_drive_id: original.id,
       preview_drive_id: preview.id,
       original_name: original.name || null,
-      mime_type: original.mimeType || "application/octet-stream",
+      mime_type: normalizeMime(original.mimeType) || "application/octet-stream",
+      media_type: mediaType,
+      duration_ms: durationMs,
       size_bytes: originalSize,
       preview_size_bytes: previewSize,
       width: driveWidth,

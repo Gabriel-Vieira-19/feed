@@ -5,7 +5,7 @@ export const config = Object.freeze({
   supabasePublishableKey: String(env.VITE_SUPABASE_PUBLISHABLE_KEY || "").trim(),
   eventTitle: String(env.VITE_EVENT_TITLE || "PEDRO 18").trim(),
   eventSubtitle: String(env.VITE_EVENT_SUBTITLE || "Momentos da festa").trim(),
-  feedPageSize: 20,
+  feedPageSize: 12,
   maxPhotoBytes: 30 * 1024 * 1024,
   maxDisplayNameLength: 40,
   refreshIntervalMs: 30_000,
@@ -19,4 +19,11 @@ export function assertPublicConfig() {
   if (!config.supabaseUrl) missing.push("VITE_SUPABASE_URL");
   if (!config.supabasePublishableKey) missing.push("VITE_SUPABASE_PUBLISHABLE_KEY");
   return missing;
+}
+
+/** "PEDRO 18" -> { name: "PEDRO", number: "18" }. Sem número, number fica vazio. */
+export function splitEventTitle(title = config.eventTitle) {
+  const match = /^(.*?)(\d{1,3})\s*$/.exec(title.trim());
+  if (!match) return { name: title.trim(), number: "" };
+  return { name: match[1].trim(), number: match[2] };
 }

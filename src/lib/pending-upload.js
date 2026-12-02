@@ -1,4 +1,7 @@
-const DB_NAME = "pedro-momentos-local";
+// Guarda a captura ainda não publicada no IndexedDB, para sobreviver a recarga da página
+// ou queda de internet. É só uma camada extra de recuperação: se falhar, o app segue normal.
+
+const DB_NAME = "feed-festa-local";
 const STORE_NAME = "pending-capture";
 const RECORD_KEY = "current";
 const MAX_AGE_MS = 24 * 60 * 60 * 1000;
@@ -25,32 +28,25 @@ async function withStore(mode, callback) {
     return await new Promise((resolve, reject) => {
       const tx = db.transaction(STORE_NAME, mode);
       const store = tx.objectStore(STORE_NAME);
-      let result;
-      try {
-        result = callback(store, resolve, reject);
-      } catch (error) {
-        reject(error);
-        return;
-      }
       tx.onerror = () => reject(tx.error || new Error("Falha no armazenamento local."));
-      if (result instanceof IDBRequest) {
-        result.onsuccess = () => resolve(result.result);
-        result.onerror = () => reject(result.error || new Error("Falha no armazenamento local."));
-      }
+      const request = callback(store);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error || new Error("Falha no armazenamento local."));
     });
   } finally {
     db.close();
   }
 }
 
-export async function savePendingCapture(file) {
+/** meta: { mediaType, durationMs, uploadGroupId, width, height } */
+export async function savePendingCapture(file, meta = {}) {
   if (!file) return false;
   try {
     await withStore("readwrite", store => store.put({
       blob: file,
-      name: file.name || `foto-${Date.now()}.jpg`,
-      type: file.type || "image/jpeg",
-      lastModified: Number(file.lastModified || Date.now()),
+      name: file.name || `captura-${Date.now()}`,
+      type: file.type || "application/octet-stream",
+      meta,
       savedAt: Date.now(),
     }, RECORD_KEY));
     return true;
@@ -59,6 +55,7 @@ export async function savePendingCapture(file) {
   }
 }
 
+/** Devolve { file, meta } ou null. */
 export async function loadPendingCapture() {
   try {
     const record = await withStore("readonly", store => store.get(RECORD_KEY));
@@ -67,10 +64,11 @@ export async function loadPendingCapture() {
       await clearPendingCapture();
       return null;
     }
-    return new File([record.blob], record.name || "foto.jpg", {
-      type: record.type || record.blob.type || "image/jpeg",
-      lastModified: Number(record.lastModified || record.savedAt),
+    const file = new File([record.blob], record.name || "captura", {
+      type: record.type || record.blob.type || "application/octet-stream",
+      lastModified: Number(record.savedAt),
     });
+    return { file, meta: record.meta || {} };
   } catch {
     return null;
   }
@@ -80,7 +78,7 @@ export async function clearPendingCapture() {
   try {
     await withStore("readwrite", store => store.delete(RECORD_KEY));
   } catch {
-    // O IndexedDB é apenas uma camada extra de recuperação.
+    // Camada extra de recuperação apenas.
   }
 }
 

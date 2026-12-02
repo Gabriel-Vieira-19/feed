@@ -1,12 +1,22 @@
 import { createResumableSession, ensureDriveFolders, findCompletedUploadFile, getDriveAccessToken } from "../server/google-drive.js";
 import { handleError, json, methodNotAllowed, readJson } from "../server/http.js";
 import { requireUser } from "../server/supabase-admin.js";
-
-const MAX_ORIGINAL_BYTES = 30 * 1024 * 1024;
-const MAX_PREVIEW_BYTES = 2 * 1024 * 1024;
+import {
+  MAX_ORIGINAL_BYTES,
+  MAX_PREVIEW_BYTES,
+  normalizeMime,
+  parseMediaType,
+  validateUploadMime,
+} from "../server/media-types.js";
 
 function isUuid(value) {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(value || ""));
+}
+
+function fail(status, message) {
+  const error = new Error(message);
+  error.statusCode = status;
+  throw error;
 }
 
 export default async function handler(req, res) {
@@ -15,31 +25,19 @@ export default async function handler(req, res) {
     const user = await requireUser(req);
     const body = await readJson(req);
     const kind = String(body.kind || "");
+    const mediaType = parseMediaType(body.mediaType);
     const filename = String(body.filename || "foto");
-    const mimeType = String(body.mimeType || "application/octet-stream");
+    const mimeType = normalizeMime(body.mimeType) || "application/octet-stream";
     const size = Number(body.size);
     const uploadGroupId = String(body.uploadGroupId || "");
 
-    if (!isUuid(uploadGroupId)) {
-      const error = new Error("Identificador de upload inválido."); error.statusCode = 400; throw error;
-    }
-    if (!Number.isInteger(size) || size <= 0) {
-      const error = new Error("Tamanho de arquivo inválido."); error.statusCode = 400; throw error;
-    }
-    if (kind === "original" && size > MAX_ORIGINAL_BYTES) {
-      const error = new Error("A foto original ultrapassa 30 MB."); error.statusCode = 413; throw error;
-    }
-    if (kind === "preview" && size > MAX_PREVIEW_BYTES) {
-      const error = new Error("A prévia ultrapassa 2 MB."); error.statusCode = 413; throw error;
-    }
-    if (!["original", "preview"].includes(kind)) {
-      const error = new Error("Tipo de upload inválido."); error.statusCode = 400; throw error;
-    }
-    if (kind === "preview" && mimeType !== "image/jpeg") {
-      const error = new Error("A prévia precisa estar em JPEG."); error.statusCode = 400; throw error;
-    }
-    if (kind === "original" && !(mimeType.startsWith("image/") || mimeType === "application/octet-stream")) {
-      const error = new Error("O arquivo precisa ser uma imagem."); error.statusCode = 400; throw error;
+    if (!isUuid(uploadGroupId)) fail(400, "Identificador de upload inválido.");
+    if (!Number.isInteger(size) || size <= 0) fail(400, "Tamanho de arquivo inválido.");
+    if (!["original", "preview"].includes(kind)) fail(400, "Tipo de upload inválido.");
+    if (kind === "original" && size > MAX_ORIGINAL_BYTES) fail(413, "O arquivo original ultrapassa 30 MB.");
+    if (kind === "preview" && size > MAX_PREVIEW_BYTES) fail(413, "A prévia ultrapassa 2 MB.");
+    if (!validateUploadMime({ kind, mediaType, mimeType })) {
+      fail(400, mediaType === "boomerang" ? "O boomerang precisa ser um vídeo MP4 ou WebM." : "Formato de arquivo não aceito.");
     }
 
     const accessToken = await getDriveAccessToken();
@@ -57,11 +55,8 @@ export default async function handler(req, res) {
 
     if (existingFiles.length) {
       const existing = existingFiles[0];
-      const existingSize = Number(existing.size || 0);
-      if (existingSize !== size) {
-        const error = new Error("Já existe um arquivo deste envio com tamanho diferente. Escolha a foto novamente.");
-        error.statusCode = 409;
-        throw error;
+      if (Number(existing.size || 0) !== size) {
+        fail(409, "Já existe um arquivo deste envio com tamanho diferente. Capture novamente.");
       }
       return json(res, 200, { alreadyUploaded: true, file: existing });
     }

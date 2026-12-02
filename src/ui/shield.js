@@ -1,0 +1,72 @@
+/*
+  Proteção de privacidade contra capturas casuais (só no navegador, melhor esforço).
+  Navegadores não recebem um evento confiável de "screenshot". Por isso o conteúdo é borrado
+  quando a página perde foco ou visibilidade (o que costuma acontecer com ferramentas de recorte),
+  e ao pressionar PrintScreen / imprimir. O sistema do celular ainda pode capturar a tela sem avisar.
+*/
+
+const SHIELD_ID = "capture-protection-shield";
+let hideTimer = 0;
+let started = false;
+
+function shield() {
+  return document.getElementById(SHIELD_ID);
+}
+
+function show() {
+  window.clearTimeout(hideTimer);
+  shield()?.classList.add("is-visible");
+}
+
+function hide(delay = 180) {
+  window.clearTimeout(hideTimer);
+  hideTimer = window.setTimeout(() => shield()?.classList.remove("is-visible"), delay);
+}
+
+function flash(duration = 1500) {
+  show();
+  hide(duration);
+}
+
+export function initScreenshotProtection() {
+  if (started) return;
+  started = true;
+
+  const element = document.createElement("div");
+  element.id = SHIELD_ID;
+  element.className = "capture-protection-shield";
+  element.setAttribute("aria-hidden", "true");
+  document.body.appendChild(element);
+
+  window.addEventListener("blur", show, true);
+  window.addEventListener("focus", () => hide(220), true);
+  window.addEventListener("pagehide", show, true);
+  window.addEventListener("beforeprint", show, true);
+  window.addEventListener("afterprint", () => hide(220), true);
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) show();
+    else if (document.hasFocus()) hide(220);
+  }, true);
+
+  const onKey = event => {
+    if (event.key === "PrintScreen") flash(1600);
+  };
+  document.addEventListener("keydown", onKey, true);
+  document.addEventListener("keyup", onKey, true);
+  document.addEventListener("keydown", event => {
+    if ((event.ctrlKey || event.metaKey) && String(event.key).toLowerCase() === "p") {
+      event.preventDefault();
+      flash(1600);
+    }
+  }, true);
+
+  document.addEventListener("contextmenu", event => {
+    if (event.target.closest?.("img, video, canvas, .print")) event.preventDefault();
+  });
+  document.addEventListener("dragstart", event => {
+    if (event.target.closest?.("img, video, canvas")) event.preventDefault();
+  });
+
+  if (document.hidden || !document.hasFocus()) show();
+}

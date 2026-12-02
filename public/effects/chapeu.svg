@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="600" viewBox="0 0 440 600">
+  <defs>
+    <clipPath id="cone"><path d="M220 70 L410 560 Q220 600 30 560 Z"/></clipPath>
+  </defs>
+  <g clip-path="url(#cone)">
+    <rect width="440" height="600" fill="#f0338f"/>
+    <path d="M0 180 L440 330 L440 400 L0 250 Z" fill="#f2f4ff"/>
+    <path d="M0 330 L440 480 L440 550 L0 400 Z" fill="#4d6bff"/>
+    <path d="M0 470 L440 620 L440 700 L0 550 Z" fill="#f2f4ff"/>
+  </g>
+  <path d="M220 70 L410 560 Q220 600 30 560 Z" fill="none" stroke="#12142b" stroke-width="8" stroke-linejoin="round"/>
+  <circle cx="220" cy="56" r="42" fill="#ffd45e" stroke="#12142b" stroke-width="8"/>
+  <circle cx="205" cy="42" r="10" fill="#fff3c4"/>
+  <path d="M40 565 Q220 612 400 565" fill="none" stroke="#12142b" stroke-width="8" stroke-linecap="round"/>
+</svg>

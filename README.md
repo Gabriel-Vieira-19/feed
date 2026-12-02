@@ -1,165 +1,74 @@
-# Pedro 18 — Momentos
+# Feed da festa
 
-Aplicativo web de fotos para a festa. Esta versão final usa **Google Drive para os arquivos**, **Supabase para usuários/feed/curtidas** e **Vercel para o site + rotas de API**.
+Feed de fotos e boomerangs para uma festa de aniversário. Quem entra informa só o nome, registra pela câmera do app (com filtros, efeitos de rosto e molduras da festa), publica e curte as publicações dos outros. Cada pessoa só baixa os originais das próprias publicações.
 
-## O que o convidado vê
+## Como funciona
 
-- entra apenas com um nome;
-- abre a câmera normal do celular;
-- tira uma foto nova durante a festa;
-- vê a prévia e publica no feed;
-- curte fotos;
-- ordena o feed por mais recentes, mais antigas, mais curtidas, menos curtidas, usuários A–Z e usuários Z–A;
-- vê suas próprias publicações em **Meus cliques**;
-- baixa a foto original **somente em Meus cliques**.
-
-Não há galeria para publicação, filtros, comentários nem legenda editável. O texto “Publicado por …” é automático.
-
-## Como as fotos são guardadas
-
-```text
-CELULAR
-  │
-  ├─ original ───────────────→ Google Drive / Originais
-  │
-  └─ prévia de até 2 MB ────→ Google Drive / Prévias
-                                  │
-                                  ↓
-                              feed do site
-
-Supabase guarda somente os dados:
-nome, ID da foto, curtidas, horário, IDs do Drive etc.
+```
+celular ──(foto/boomerang + prévia)──> /api/drive-upload-* (Vercel) ──> Google Drive
+   │                                                                      │
+   └──(nome, curtidas, lista do feed)──> Supabase (Postgres + Auth anônimo)│
+                                          └─ guarda só os IDs do Drive <───┘
 ```
 
-A foto original **não é redimensionada nem recomprimida**. A prévia é um segundo arquivo leve, criado apenas para o feed.
+- **Front-end:** Vite + Tailwind CSS v4, JavaScript modular, sem framework de UI.
+- **Dados:** Supabase (login anônimo, perfis, publicações, curtidas, tempo real).
+- **Arquivos:** Google Drive da conta do administrador. O arquivo passa pela Vercel em blocos de 3 MB (limite de ~4,5 MB por requisição do plano Hobby) e nunca fica no Supabase.
+- **Limite do plano Hobby:** no máximo 12 funções em `api/`. Hoje são 12. Um novo recurso de servidor precisa ser encaixado numa função existente. `npm run check` avisa se passar disso.
 
-## Privacidade dos originais
+## Câmera (`src/camera/`)
 
-Os originais ficam privados no Google Drive. O aplicativo não cria mais permissão “qualquer pessoa com o link”.
+Um único canvas WebGL desenha tudo, então a prévia ao vivo é idêntica à foto gravada e funciona igual no iPhone e no Android (nada depende de `ctx.filter`).
 
-O download é feito em blocos privados de até 3 MB e o backend verifica se a foto pertence ao usuário atual. Por isso o botão de download só existe em **Meus cliques** e a própria API também bloqueia downloads de fotos de outras pessoas.
+| Arquivo | Papel |
+| --- | --- |
+| `filtrosConfig.js` | **Único arquivo para editar** ao adicionar filtros, molduras e efeitos |
+| `CameraSession.js` | `getUserMedia`, `playsInline`/`muted`/`autoplay`, câmera frontal (espelhada) e traseira |
+| `StageRenderer.js` | Shader de cor (temperatura, contraste, brilho, presets), camada Three.js e moldura |
+| `FaceTracker.js` | MediaPipe Face Landmarker com `outputFacialTransformationMatrixes` |
+| `FaceScene.js` | Cena Three.js transparente, matriz 4x4 da cabeça num `THREE.Group` e malha invisível de oclusão |
+| `boomerang.js` | Captura de quadros, ida e volta, gravação em MP4/WebM |
+| `CameraStudio.js` | Junta tudo; a tela `views/camera.js` só conversa com ele |
 
-Se você já usou uma versão antiga que tornou originais públicos, abra `/?admin=drive` e use **PRIVATIZAR ORIGINAIS ANTIGOS** uma vez.
+### Adicionar um efeito de rosto (meme, óculos, chapéu, rosto do aniversariante)
 
-## Proteção contra duplicação e falhas
+1. Coloque um PNG com fundo transparente em `public/effects/`.
+2. Em `filtrosConfig.js`, copie um item de `effects`, mude `id`, `label` e `src`.
+3. Ajuste `position` (cm a partir do centro da cabeça), `size` e `rotation`.
+4. Abra o app com `?debug=1` para ver a malha de oclusão em verde e acertar o encaixe.
 
-- vários toques rápidos em publicar não iniciam uploads paralelos;
-- o mesmo arquivo mantém um `upload_group_id` até a publicação terminar;
-- se original ou prévia já chegaram ao Drive, uma nova tentativa os reaproveita;
-- se a página for recarregada, a foto pendente pode ser restaurada do armazenamento local do navegador;
-- o backend continua idempotente: uma publicação já concluída não é criada novamente.
+O efeito **Aniversariante** já está declarado, mas desligado. Salve o rosto recortado como `public/effects/aniversariante.png` e troque `enabled: false` por `true`.
 
-## Limpeza automática
+### Molduras
 
-Uploads que chegaram ao Drive, mas nunca viraram uma publicação, são considerados abandonados após 8 horas.
+PNG ou SVG em retrato (1080x1920) com o centro transparente em `public/frames/`, e um item novo em `frames`. A "Revelada" tem o texto "PEDRO 18" dentro do arquivo `public/frames/revelada.svg`; edite lá se o título mudar.
 
-Existe:
+## Variáveis de ambiente (Vercel)
 
-- botão manual no painel administrativo;
-- Vercel Cron diário em `/api/cleanup-abandoned`.
+| Variável | Uso |
+| --- | --- |
+| `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` | Cliente do Supabase |
+| `VITE_EVENT_TITLE`, `VITE_EVENT_SUBTITLE` | Título (ex.: `PEDRO 18`) e subtítulo. O número vira o destaque visual |
+| `SUPABASE_SERVICE_ROLE_KEY` | Somente servidor |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `APP_URL` | Conexão do Drive |
+| `ADMIN_KEY` | Chave do painel em `/?admin=drive` |
+| `CRON_SECRET` | Limpeza diária de uploads abandonados |
 
-Para o Cron funcionar, configure `CRON_SECRET` na Vercel.
+### Esqueci a `ADMIN_KEY`
 
-## Painel administrativo
+Ela é uma variável sensível da Vercel e não pode ser lida de volta. Crie uma nova em **Project Settings, Environment Variables**, substitua `ADMIN_KEY` e faça um novo deploy.
 
-Abra:
-
-```text
-SUA_URL/?admin=drive
-```
-
-Com a `ADMIN_KEY`, o painel permite:
-
-- conectar/reconectar o Drive;
-- visualizar total de fotos, usuários, curtidas, fotos ocultas e armazenamento usado;
-- ocultar e restaurar publicações;
-- excluir uma publicação do Supabase e os dois arquivos do Drive;
-- limpar uploads abandonados;
-- privatizar originais criados por versões antigas;
-- gerar e baixar um QR Code do aplicativo.
-
-## OAuth antes da festa
-
-Durante desenvolvimento o Google OAuth pode ficar em modo **Testing**. Antes da festa, altere a tela de consentimento para **In production / Em produção** e reconecte o Drive. O modo de teste pode gerar refresh tokens com validade limitada.
-
-## Atualizando a versão 2.2 já instalada
-
-Se você já tem o Supabase funcionando com a v2.2, **não rode `schema.sql` de novo**.
-
-Execute apenas:
-
-```text
-supabase/upgrade_v2_2_to_final.sql
-```
-
-Depois atualize o GitHub/Vercel e adicione a nova variável privada:
-
-```text
-CRON_SECRET
-```
-
-Por fim, abra `/?admin=drive` e clique em **PRIVATIZAR ORIGINAIS ANTIGOS**.
-
-## Implantação
-
-Siga `docs/DEPLOY_FACIL.md`.
-
-Resumo:
-
-1. Supabase;
-2. GitHub + Vercel;
-3. Google Drive API + OAuth;
-4. variáveis privadas na Vercel;
-5. conectar a conta Google;
-6. colocar o OAuth em produção antes da festa;
-7. executar `docs/TESTES.md`.
-
-## Estrutura principal
-
-```text
-pedro-momentos-google-drive-final/
-├── api/
-│   ├── admin-dashboard.js
-│   ├── admin-drive-auth.js
-│   ├── admin-drive-callback.js
-│   ├── admin-drive-status.js
-│   ├── admin-photo-action.js
-│   ├── admin-private-originals.js
-│   ├── cleanup-abandoned.js
-│   ├── drive-upload-proxy.js
-│   ├── drive-upload-session.js
-│   ├── media.js
-│   ├── original-chunk.js
-│   └── photo-publish.js
-├── server/
-│   ├── google-drive.js
-│   ├── http.js
-│   └── supabase-admin.js
-├── docs/
-├── public/
-├── scripts/
-├── src/
-│   ├── lib/
-│   │   ├── drive.js
-│   │   ├── pending-upload.js
-│   │   ├── supabase.js
-│   │   └── utils.js
-│   ├── config.js
-│   ├── main.js
-│   └── styles.css
-├── supabase/
-│   ├── schema.sql
-│   └── upgrade_v2_2_to_final.sql
-├── .env.example
-├── index.html
-├── package.json
-└── vercel.json
-```
-
-## Verificação local
+## Desenvolvimento
 
 ```bash
 npm install
-npm run check
-npm run build
+npm run dev      # servidor local
+npm run check    # sintaxe, limite de 12 funções, imports e segredos no front-end
+npm run build    # também copia o WASM do MediaPipe e baixa o modelo (prebuild)
 ```
+
+O WASM e o modelo do MediaPipe ficam em `public/mediapipe/` (ignorado pelo git, gerado no build). Se o download do modelo falhar no build, o app usa a CDN em tempo de execução.
+
+## Boomerang e compatibilidade
+
+O boomerang é gravado no navegador com `MediaRecorder`. O Safari e o Chrome recente gravam MP4, que toca em todos os aparelhos. Em um Chrome antigo a gravação cai para WebM, que o iPhone só toca a partir do iOS 17.4.
