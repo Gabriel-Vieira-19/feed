@@ -48,7 +48,8 @@ export class CameraSession {
     return this.facing === "user";
   }
 
-  async #open(facing, portrait) {
+  async #open(facing, portrait, simple = false) {
+    if (simple) return navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: facing } } });
     const long = 1920;
     const short = 1080;
     const video = {
@@ -63,12 +64,14 @@ export class CameraSession {
   async #attach(stream) {
     this.stream = stream;
     this.video.srcObject = stream;
-    await new Promise(resolve => {
-      if (this.video.readyState >= 1 && this.video.videoWidth) resolve();
-      else this.video.addEventListener("loadedmetadata", resolve, { once: true });
+    await new Promise((resolve, reject) => {
+      if (this.video.readyState >= 1 && this.video.videoWidth) { resolve(); return; }
+      const timer = setTimeout(() => reject(new CameraUnavailableError("A câmera demorou para responder.", "other")), 8000);
+      this.video.addEventListener("loadedmetadata", () => { clearTimeout(timer); resolve(); }, { once: true });
     });
     try {
-      await this.video.play();
+      // Em alguns aparelhos play() nunca termina se a câmera abriu em modo estranho: não esperamos para sempre.
+      await Promise.race([this.video.play(), new Promise(resolve => setTimeout(resolve, 3000))]);
     } catch (error) {
       throw describeError(error);
     }
@@ -85,7 +88,18 @@ export class CameraSession {
     const wantsPortrait = window.innerHeight >= window.innerWidth;
 
     try {
-      await this.#attach(await this.#open(facing, wantsPortrait));
+      let stream;
+      try {
+        // Pedido exigente (1080x1920) pode demorar ou falhar em alguns aparelhos: com limite de tempo e plano B simples.
+        stream = await Promise.race([
+          this.#open(facing, wantsPortrait),
+          new Promise((_, reject) => setTimeout(() => reject(new CameraUnavailableError("timeout", "other")), 7000)),
+        ]);
+      } catch (error) {
+        if (error?.reason === "denied" || error?.name === "NotAllowedError") throw error;
+        stream = await this.#open(facing, wantsPortrait, true);
+      }
+      await this.#attach(stream);
       // Em alguns aparelhos o stream vem deitado mesmo com o celular em pé: tenta o formato inverso uma vez.
       const isPortraitStream = this.video.videoHeight >= this.video.videoWidth;
       if (wantsPortrait && !isPortraitStream) {

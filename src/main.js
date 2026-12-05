@@ -171,6 +171,11 @@ function startApp(profile) {
     });
   });
 
+  // Baixa a câmera (Three.js etc.) em segundo plano para ela abrir rápido quando a pessoa tocar.
+  const prefetch = () => import("./camera/CameraStudio.js").catch(() => {});
+  if ("requestIdleCallback" in window) window.requestIdleCallback(prefetch, { timeout: 4000 });
+  else setTimeout(prefetch, 2500);
+
   // Ao voltar para a aba depois de um tempo, atualiza o feed sem piscar.
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden && state.tab === "feed" && document.querySelector(".studio") === null) feed.load(true, true);

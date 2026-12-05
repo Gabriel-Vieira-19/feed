@@ -28,6 +28,10 @@
   3. Se a imagem ficar fora do lugar, abra o app com  ?debug=1  na URL: aparece uma malha verde
      mostrando a "cabeça" invisível que oculta os acessórios. Ajuste position/size até encaixar.
 
+  ---------- EFEITOS 3D ----------
+  Em vez de `src`, use  model: "party-hat" | "glasses" | "crown"  (feitos em Three.js, com luz e profundidade)
+  ou  model: "/models/arquivo.glb"  para um modelo glTF seu. `size[0]` é a largura em cm.
+
   ---------- ROSTO DO ANIVERSARIANTE ----------
   Salve o rosto recortado (PNG transparente) como  public/effects/aniversariante.png
   e troque `enabled: false` por `enabled: true` no efeito "aniversariante" abaixo.
@@ -138,19 +142,19 @@ export const filtrosConfig = {
       id: "chapeu",
       label: "Chapéu de festa",
       thumb: "/effects/chapeu.svg",
-      layers: [{ src: "/effects/chapeu.svg", position: [0.8, 14.8, 2.5], size: [11, 15], rotation: [-8, 0, -8], behindHead: true }],
+      layers: [{ model: "party-hat", position: [0.5, 15, 1.5], size: [11, 11], rotation: [-6, 0, -9] }],
     },
     {
       id: "oculos",
       label: "Óculos 18",
       thumb: "/effects/oculos.svg",
-      layers: [{ src: "/effects/oculos.svg", position: [0, 2.9, 5.0], size: [14.5, 6], rotation: [0, 0, 0], behindHead: true }],
+      layers: [{ model: "glasses", position: [0, 2.9, 4.6], size: [14, 14], rotation: [0, 0, 0], behindHead: true }],
     },
     {
       id: "coroa",
       label: "Coroa",
       thumb: "/effects/coroa.svg",
-      layers: [{ src: "/effects/coroa.svg", position: [0, 11.6, 3.0], size: [14, 8], rotation: [0, 0, 0], behindHead: true }],
+      layers: [{ model: "crown", position: [0, 10.5, 1.5], size: [14, 14], rotation: [-6, 0, 0] }],
     },
     {
       id: "plaquinha",

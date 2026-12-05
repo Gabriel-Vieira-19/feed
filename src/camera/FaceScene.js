@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { loadModel } from "./models3d.js";
 
 /*
   Cena Three.js dos efeitos de rosto.
@@ -31,6 +32,15 @@ export class FaceScene {
     this.occluder.scale.set(radii[0], radii[1], radii[2]);
     this.occluder.renderOrder = -1;
     this.head.add(this.occluder);
+
+    // Luzes para os efeitos 3D (as camadas planas usam MeshBasicMaterial e ignoram as luzes).
+    this.scene.add(new THREE.HemisphereLight(0xfff4dc, 0x1a2a44, 1.5));
+    const key = new THREE.DirectionalLight(0xffffff, 2.2);
+    key.position.set(-20, 40, 60);
+    this.scene.add(key);
+    const rim = new THREE.DirectionalLight(0xd8b36a, 1.1);
+    rim.position.set(30, 10, -30);
+    this.scene.add(rim);
 
     this.layersGroup = new THREE.Group();
     this.head.add(this.layersGroup);
@@ -78,8 +88,7 @@ export class FaceScene {
   #clearLayers() {
     for (const child of [...this.layersGroup.children]) {
       this.layersGroup.remove(child);
-      child.geometry?.dispose();
-      child.material?.dispose();
+      child.traverse?.(node => { if (!child.userData.is3d) { node.geometry?.dispose(); node.material?.dispose(); } });
     }
     this.layerCount = 0;
   }
@@ -97,7 +106,8 @@ export class FaceScene {
     let allOk = true;
     for (const layer of layers) {
       try {
-        loaded.push({ layer, texture: await this.#loadTexture(layer.src) });
+        if (layer.model) loaded.push({ layer, model: await loadModel(layer.model) });
+        else loaded.push({ layer, texture: await this.#loadTexture(layer.src) });
       } catch (error) {
         allOk = false;
         console.warn("Imagem do efeito indisponível:", layer.src, error);
@@ -106,8 +116,20 @@ export class FaceScene {
     if (token !== this.loadToken) return allOk; // o usuário já escolheu outro efeito
 
     this.#clearLayers();
-    for (const { layer, texture } of loaded) {
+    for (const { layer, texture, model } of loaded) {
       const [w, h] = layer.size;
+      if (model) {
+        const [mx, my, mz] = layer.position;
+        model.position.set(mx, my, mz);
+        model.scale.setScalar(w);
+        const [rx = 0, ry = 0, rz = 0] = layer.rotation || [];
+        model.rotation.set(THREE.MathUtils.degToRad(rx), THREE.MathUtils.degToRad(ry), THREE.MathUtils.degToRad(rz));
+        model.userData.is3d = true;
+        model.userData.layer = layer;
+        model.renderOrder = 10;
+        this.layersGroup.add(model);
+        continue;
+      }
       const material = new THREE.MeshBasicMaterial({
         map: texture,
         transparent: true,
@@ -179,6 +201,7 @@ export class FaceScene {
     const [rx = 0, ry = 0, rz = 0] = spec.rotation || [];
     mesh.rotation.set(THREE.MathUtils.degToRad(rx), THREE.MathUtils.degToRad(ry), THREE.MathUtils.degToRad(rz));
     const [w, h] = spec.size;
+    if (mesh.userData.is3d) { mesh.scale.setScalar(w); return; }
     mesh.geometry.dispose();
     mesh.geometry = new THREE.PlaneGeometry(w, h);
   }
