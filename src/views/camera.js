@@ -80,6 +80,13 @@ export async function openCamera({ restore = null, onPublished = () => {} } = {}
     stageEl.style.height = `${Math.floor(videoSize.height * scale)}px`;
   }
   const onResize = () => layoutStage();
+  // O painel de baixo muda de altura (abas, listas); o palco acompanha para nunca empurrar os botões para fora.
+  let resizeObserver = null;
+  if ("ResizeObserver" in window) {
+    resizeObserver = new ResizeObserver(() => layoutStage());
+    resizeObserver.observe(wrap);
+  }
+  window.visualViewport?.addEventListener("resize", onResize);
   window.addEventListener("resize", onResize);
   window.addEventListener("orientationchange", onResize);
 
@@ -93,6 +100,8 @@ export async function openCamera({ restore = null, onPublished = () => {} } = {}
     if (closed) return;
     closed = true;
     window.removeEventListener("resize", onResize);
+    window.visualViewport?.removeEventListener("resize", onResize);
+    resizeObserver?.disconnect();
     window.removeEventListener("orientationchange", onResize);
     document.removeEventListener("visibilitychange", onVisibility);
     document.removeEventListener("keydown", onKey);
