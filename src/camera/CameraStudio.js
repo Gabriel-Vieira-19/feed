@@ -9,24 +9,13 @@ import { boomerangSupported, recordBoomerang } from "./boomerang.js";
   e captura foto ou boomerang. A tela (views/camera.js) só conversa com esta classe.
 */
 
-function mergeColor(presetParams, sliders) {
-  const ranges = filtrosConfig.sliderRanges;
-  const base = presetParams || {};
-  return {
-    ...base,
-    temperature: (base.temperature ?? 0) + sliders.temperature * ranges.temperature,
-    contrast: (base.contrast ?? 1) * (1 + sliders.contrast * ranges.contrast),
-    brightness: (base.brightness ?? 0) + sliders.brightness * ranges.brightness,
-  };
-}
-
 export class CameraStudio {
-  constructor({ canvas, video, debug = false, onResize = () => {} }) {
+  constructor({ canvas, video, onResize = () => {} }) {
     this.canvas = canvas;
     this.video = video;
     this.onResize = onResize;
     this.session = new CameraSession(video);
-    this.stage = new StageRenderer(canvas, { faceConfig: filtrosConfig.face, debug });
+    this.stage = new StageRenderer(canvas, { faceConfig: filtrosConfig.face });
     this.tracker = null;
     this.trackerLoading = null;
     this.running = false;
@@ -115,9 +104,9 @@ export class CameraStudio {
       this.#fitCanvas(this.lastW, this.lastH);
     }
 
-    if (this.stage.face.hasEffect && this.tracker?.ready && video.currentTime !== this.lastVideoTime) {
+    if (this.stage.face.needsFace && this.tracker?.ready && video.currentTime !== this.lastVideoTime) {
       this.lastVideoTime = video.currentTime;
-      this.stage.face.updatePose(this.tracker.detect(video), this.session.mirrored);
+      this.stage.face.updateFace(this.tracker.detect(video)?.landmarks ?? null, this.session.mirrored);
     }
     this.stage.render(now);
   };
@@ -130,7 +119,7 @@ export class CameraStudio {
 
   #applyColor() {
     const preset = filtrosConfig.colorPresets.find(item => item.id === this.presetId) || filtrosConfig.colorPresets[0];
-    this.stage.setColor(mergeColor(preset.params, this.sliders));
+    this.stage.setColor(preset.params);
   }
 
   setPreset(id) {
@@ -175,13 +164,14 @@ export class CameraStudio {
   /** Devolve { ok, reason }. reason: "tracker" (rastreamento não carregou) ou "image" (arquivo do efeito não existe). */
   async setEffect(id) {
     const effect = getEnabledEffects().find(item => item.id === id) || filtrosConfig.effects[0];
-    if (!effect.layers.length) {
+    if (!effect.kind) {
       this.effectId = "none";
       await this.stage.face.setEffect(effect);
       this.stage.face.hide();
       return { ok: true };
     }
-    const trackerOk = await this.#ensureTracker();
+    // Efeitos que não seguem o rosto (confete, chamada) nem carregam o MediaPipe.
+    const trackerOk = effect.needsFace === false ? true : await this.#ensureTracker();
     if (!trackerOk) {
       this.effectId = "none";
       await this.stage.face.setEffect(null);

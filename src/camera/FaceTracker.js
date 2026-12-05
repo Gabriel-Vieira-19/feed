@@ -43,14 +43,16 @@ export class FaceTracker {
     throw lastError || new Error("Não foi possível iniciar o rastreamento de rosto.");
   }
 
-  /** Devolve os 16 números da matriz 4x4 da cabeça, ou null se não há rosto neste quadro. */
+  /** Devolve { landmarks, matrix } (478 pontos normalizados e a matriz 4x4 da cabeça), ou null se não há rosto neste quadro. */
   detect(video) {
     if (!this.ready || video.readyState < 2) return null;
     const timestamp = Math.max(performance.now(), this.lastTimestamp + 1);
     this.lastTimestamp = timestamp;
     try {
       const result = this.landmarker.detectForVideo(video, timestamp);
-      return result?.facialTransformationMatrixes?.[0]?.data ?? null;
+      const landmarks = result?.faceLandmarks?.[0];
+      if (!landmarks) return null;
+      return { landmarks, matrix: result.facialTransformationMatrixes?.[0]?.data ?? null };
     } catch (error) {
       this.errorCount += 1;
       if (this.errorCount === 1) console.warn("Falha no rastreamento de rosto:", error);

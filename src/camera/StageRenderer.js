@@ -4,7 +4,7 @@ import { FaceScene } from "./FaceScene.js";
 /*
   Um único canvas WebGL desenha tudo, em três camadas:
     1. vídeo da câmera passando pelo shader de cor (filtros, temperatura, contraste, brilho)
-    2. cena Three.js com acessórios 3D/2D presos à cabeça (e a malha invisível de oclusão)
+    2. cena Three.js com os efeitos do rosto do aniversariante (adesivos presos aos pontos do rosto)
     3. moldura da festa
   Como é tudo o mesmo canvas, o que aparece na prévia é exatamente o que vira foto ou boomerang,
   igual no iPhone e no Android (não depende de ctx.filter, que falha no Safari).
@@ -31,6 +31,13 @@ const FRAGMENT = /* glsl */ `
   uniform float uTintAmount;
   uniform float uSeed;
   uniform vec3 uTint;
+  uniform float uInvert;
+  uniform float uSplitAmount;
+  uniform vec3 uSplitShadow;
+  uniform vec3 uSplitHigh;
+  uniform float uDuoAmount;
+  uniform vec3 uDuoA;
+  uniform vec3 uDuoB;
   uniform vec2 uResolution;
   varying vec2 vUv;
 
@@ -53,6 +60,12 @@ const FRAGMENT = /* glsl */ `
     float luma = dot(c, vec3(0.2126, 0.7152, 0.0722));
     c = mix(vec3(luma), c, uSaturation);
 
+    // split-tone (sombras e luzes com cores diferentes) e duotone (mapa de luminosidade em duas cores)
+    float l2 = dot(c, vec3(0.2126, 0.7152, 0.0722));
+    vec3 tone = mix(uSplitShadow, uSplitHigh, smoothstep(0.15, 0.85, l2));
+    c = mix(c, c * tone * 2.0, uSplitAmount);
+    c = mix(c, mix(uDuoA, uDuoB, clamp(l2, 0.0, 1.0)), uDuoAmount);
+
     c = max(c, vec3(uFade));
 
     float d = distance(vUv, vec2(0.5));
@@ -61,7 +74,9 @@ const FRAGMENT = /* glsl */ `
     float n = fract(sin(dot(vUv * uResolution + uSeed, vec2(12.9898, 78.233))) * 43758.5453);
     c += (n - 0.5) * uGrain;
 
-    gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
+    c = clamp(c, 0.0, 1.0);
+    c = mix(c, 1.0 - c, uInvert);
+    gl_FragColor = vec4(c, 1.0);
   }
 `;
 
@@ -75,10 +90,17 @@ const NEUTRAL = {
   grain: 0,
   tint: [1, 1, 1],
   tintAmount: 0,
+  invert: 0,
+  split: 0,
+  splitShadow: [0.5, 0.5, 0.5],
+  splitHigh: [0.5, 0.5, 0.5],
+  duo: 0,
+  duoA: [0, 0, 0],
+  duoB: [1, 1, 1],
 };
 
 export class StageRenderer {
-  constructor(canvas, { faceConfig, debug = false } = {}) {
+  constructor(canvas, { faceConfig } = {}) {
     this.canvas = canvas;
     this.renderer = new THREE.WebGLRenderer({
       canvas,
@@ -113,13 +135,20 @@ export class StageRenderer {
         uTintAmount: { value: 0 },
         uSeed: { value: 0 },
         uTint: { value: new THREE.Vector3(1, 1, 1) },
+        uInvert: { value: 0 },
+        uSplitAmount: { value: 0 },
+        uSplitShadow: { value: new THREE.Vector3(0.5, 0.5, 0.5) },
+        uSplitHigh: { value: new THREE.Vector3(0.5, 0.5, 0.5) },
+        uDuoAmount: { value: 0 },
+        uDuoA: { value: new THREE.Vector3(0, 0, 0) },
+        uDuoB: { value: new THREE.Vector3(1, 1, 1) },
         uResolution: { value: new THREE.Vector2(1080, 1920) },
       },
     });
     this.videoScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.videoMaterial));
 
     // camada 2: rosto
-    this.face = new FaceScene({ config: faceConfig, debug });
+    this.face = new FaceScene({ config: faceConfig });
 
     // camada 3: moldura
     this.frameScene = new THREE.Scene();
@@ -173,6 +202,13 @@ export class StageRenderer {
     u.uGrain.value = p.grain;
     u.uTintAmount.value = p.tintAmount;
     u.uTint.value.set(p.tint[0], p.tint[1], p.tint[2]);
+    u.uInvert.value = p.invert;
+    u.uSplitAmount.value = p.split;
+    u.uSplitShadow.value.set(...p.splitShadow);
+    u.uSplitHigh.value.set(...p.splitHigh);
+    u.uDuoAmount.value = p.duo;
+    u.uDuoA.value.set(...p.duoA);
+    u.uDuoB.value.set(...p.duoB);
   }
 
   async setFrame(src) {
@@ -215,6 +251,7 @@ export class StageRenderer {
   render(time = 0) {
     const r = this.renderer;
     this.videoMaterial.uniforms.uSeed.value = (time % 1000) * 0.001;
+    this.face.tick(time / 1000);
     r.clear(true, true, true);
     r.render(this.videoScene, this.quadCamera);
     if (this.face.isVisible) {

@@ -30,18 +30,17 @@ Um único canvas WebGL desenha tudo, então a prévia ao vivo é idêntica à fo
 | `boomerang.js` | Captura de quadros, ida e volta, gravação em MP4/WebM |
 | `CameraStudio.js` | Junta tudo; a tela `views/camera.js` só conversa com ele |
 
-### Adicionar um efeito de rosto (meme, óculos, chapéu, rosto do aniversariante)
+### Efeitos com o rosto do aniversariante
 
-1. Coloque um PNG com fundo transparente em `public/effects/`.
-2. Em `filtrosConfig.js`, copie um item de `effects`, mude `id`, `label` e `src`.
-3. Ajuste `position` (cm a partir do centro da cabeça), `size` e `rotation`.
-4. Abra o app com `?calibrar=1`: aparecem controles ao vivo (x, y, z, largura, altura, inclinação) e o botão **Copiar JSON**, que gera a linha pronta para colar em `filtrosConfig.js`. Com `?debug=1` para ver a malha de oclusão em verde e acertar o encaixe.
+Todos os efeitos (tatuagem, confete, órbita, gêmeo, bochechas, chamada de vídeo) usam a imagem do aniversariante. Salve o rosto recortado (PNG com fundo transparente) como `public/effects/aniversariante.png`; até lá o app usa um rosto genérico (`aniversariante.svg`). Os efeitos seguem os 478 pontos do rosto do MediaPipe, em 2D, e funcionam igual na prévia e na foto. Para criar outro, adicione um item em `effects` (`kind`: `tattoo`, `cheeks`, `confetti`, `orbit`, `twin` ou `call`) e, se precisar de um tipo novo, um bloco em `src/camera/FaceScene.js`.
 
-O efeito **Aniversariante** já está declarado, mas desligado. Salve o rosto recortado como `public/effects/aniversariante.png` e troque `enabled: false` por `true`.
+### Filtros
+
+Fixos, sem ajuste pelo usuário (original, vintage, dourado, negativo, cinema, azul e ouro, neon, rosé, sépia, gelo, lomo, P&B, noir). Para criar outro, copie um item de `colorPresets`.
 
 ### Molduras
 
-PNG ou SVG em retrato (1080x1920) com o centro transparente em `public/frames/`, e um item novo em `frames`. A "Revelada" tem o texto "PEDRO 18" dentro do arquivo `public/frames/revelada.svg`; edite lá se o título mudar.
+PNG ou SVG em retrato (1080x1920) com o centro transparente em `public/frames/`, e um item novo em `frames`. As molduras atuais são geradas por `node scripts/gerar-assets.mjs` (o título "Pedro 18" está no script; edite lá e rode de novo).
 
 ### Recuperar publicações antigas
 

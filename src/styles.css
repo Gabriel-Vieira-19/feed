@@ -104,20 +104,38 @@
 .sort { display: grid; gap: .25rem; font-size: .85rem; color: var(--color-neblina); }
 .sort select { min-height: 2.5rem; padding: 0 .75rem; border-radius: 12px; border: 2px solid rgba(245,239,223,.2); background: var(--color-palco); }
 
-.stream { display: grid; gap: 2rem; padding: .5rem 1.1rem 1rem; max-width: 34rem; margin: 0 auto; }
+.stream { display: grid; gap: 1.1rem; padding: .5rem .9rem 1rem; max-width: 34rem; margin: 0 auto; }
+.stream.is-grid { grid-template-columns: 1fr 1fr; gap: .5rem; padding-inline: .5rem; max-width: 44rem; }
+.layout-switch { display: inline-flex; padding: .2rem; border-radius: 999px; background: rgba(245,239,223,.1); }
+.layout-switch button { width: 2.4rem; height: 2.2rem; border: 0; border-radius: 999px; background: transparent; color: var(--color-neblina); display: grid; place-items: center; }
+.layout-switch button[aria-pressed="true"] { background: var(--color-balada); color: var(--color-noite); }
+.layout-switch svg { width: 1.15rem; height: 1.15rem; }
 
-/* ---------- cópias reveladas (itens do feed) ---------- */
-.print { background: var(--color-flash); color: var(--color-noite); padding: .6rem .6rem 0; border-radius: 3px; }
-.print-media { position: relative; background: var(--color-palco); overflow: hidden; border-radius: 1px; }
+/* cada publicação é uma imagem de ponta a ponta com informações em vidro por cima */
+.print { position: relative; border-radius: 26px; overflow: hidden; background: var(--color-palco); box-shadow: 0 14px 34px rgba(0,0,0,.35), inset 0 0 0 1px rgba(216,179,106,.25); isolation: isolate; }
+.print-media { position: relative; overflow: hidden; background: var(--color-palco); }
 .print-media img, .print-media video { display: block; width: 100%; height: 100%; object-fit: cover; }
-.print-badge {
-  position: absolute; top: .6rem; left: .6rem; display: grid; place-items: center; width: 2rem; height: 2rem;
-  border-radius: 999px; background: rgba(7,26,51,.72); color: var(--color-flash);
-}
-.print-caption { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .7rem .2rem .8rem; }
-.print-caption strong { display: block; font-family: var(--font-display); font-weight: 800; font-stretch: 115%; font-size: 1.05rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.print-caption small { color: #5a608f; font-size: .85rem; }
-.print-actions { display: flex; align-items: center; gap: .25rem; flex-shrink: 0; }
+.print::after { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(180deg, rgba(7,26,51,.55) 0%, rgba(7,26,51,0) 24%, rgba(7,26,51,0) 70%, rgba(7,26,51,.6) 100%); }
+.print-badge { position: absolute; left: .8rem; bottom: .8rem; z-index: 2; display: grid; place-items: center; width: 2.1rem; height: 2.1rem; border-radius: 50%; color: var(--color-flash); background: rgba(7,26,51,.45); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.print-caption { position: absolute; left: .7rem; right: .7rem; top: .7rem; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: .6rem; pointer-events: none; }
+.author { display: inline-flex; align-items: center; gap: .55rem; min-width: 0; padding: .3rem .85rem .3rem .3rem; border-radius: 999px; background: rgba(7,26,51,.42); -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4); box-shadow: inset 0 0 0 1px rgba(245,239,223,.16); }
+.author-dot { flex: none; display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; background: linear-gradient(140deg, var(--color-balada), #f0dba3); color: var(--color-noite); font-family: var(--font-display); font-weight: 900; font-size: .95rem; }
+.author-text { min-width: 0; display: grid; line-height: 1.15; }
+.author-text strong { font-weight: 700; font-size: .92rem; color: var(--color-flash); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.author-text small { font-size: .72rem; color: rgba(245,239,223,.75); }
+.print-actions { position: absolute; right: .7rem; bottom: .7rem; z-index: 2; display: flex; align-items: center; gap: .4rem; }
+.print-actions .icon-btn { background: rgba(7,26,51,.45); -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4); box-shadow: inset 0 0 0 1px rgba(245,239,223,.16); color: var(--color-flash); }
+.print-actions .icon-btn.like.is-liked { color: #fff; background: rgba(216,179,106,.9); color: var(--color-noite); }
+.is-grid .print { border-radius: 18px; }
+.is-grid .author { padding: .2rem .6rem .2rem .2rem; max-width: 100%; }
+.is-grid .author-dot { width: 1.5rem; height: 1.5rem; font-size: .75rem; }
+.is-grid .author-text small { display: none; }
+.is-grid .author-text strong { font-size: .75rem; }
+.is-grid .print-caption { left: .45rem; right: .45rem; top: .45rem; }
+.is-grid .print-actions { right: .45rem; bottom: .45rem; }
+.is-grid .icon-btn { min-width: 2.3rem; min-height: 2.3rem; font-size: .8rem; padding: 0 .5rem; }
+.is-grid .icon-btn svg { width: 1.1rem; height: 1.1rem; }
+.is-grid .print-badge { left: .45rem; bottom: .45rem; width: 1.7rem; height: 1.7rem; }
 .icon-btn { display: inline-flex; align-items: center; justify-content: center; gap: .35rem; min-width: 2.75rem; min-height: 2.75rem; padding: 0 .6rem; border: 0; border-radius: 999px; background: transparent; color: inherit; font-weight: 700; }
 .icon-btn svg { width: 1.5rem; height: 1.5rem; }
 .icon-btn.like svg { fill: none; stroke: currentColor; stroke-width: 1.9; }
@@ -128,7 +146,7 @@
 
 .empty { padding: 3rem 1.5rem; text-align: center; color: var(--color-neblina); }
 .empty h2 { color: var(--color-flash); margin: 0 0 .5rem; font-size: 1.25rem; }
-.skeleton { aspect-ratio: 4 / 5; background: linear-gradient(100deg, var(--color-palco) 30%, #272c63 50%, var(--color-palco) 70%); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; border-radius: 3px; }
+.skeleton { aspect-ratio: 4 / 5; background: linear-gradient(100deg, var(--color-palco) 30%, #272c63 50%, var(--color-palco) 70%); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; border-radius: 26px; }
 @keyframes shimmer { to { background-position: -200% 0; } }
 
 /* ---------- barra inferior ---------- */
@@ -234,3 +252,6 @@ input[type="range"] { width: 100%; accent-color: var(--color-balada); min-height
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+.head-tools { display: grid; justify-items: end; gap: .5rem; }
+.head-tools .sort { grid-auto-flow: column; align-items: center; gap: .5rem; }

@@ -14,6 +14,18 @@ const SORTS = {
   user_za: "Pessoas de Z a A",
 };
 
+const LAYOUT_ICONS = {
+  cards: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="3" width="14" height="18" rx="4"/></svg>',
+  grid: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg>',
+};
+
+function readLayout() {
+  try { return localStorage.getItem("feed_layout") === "grid" ? "grid" : "cards"; } catch { return "cards"; }
+}
+function writeLayout(value) {
+  try { localStorage.setItem("feed_layout", value); } catch { /* sem armazenamento */ }
+}
+
 function aspectOf(photo) {
   const ratio = photo.width && photo.height ? photo.width / photo.height : 4 / 5;
   return clamp(ratio, 0.56, 1.25).toFixed(4);
@@ -29,6 +41,7 @@ export class Stream {
     this.mode = mode;
     this.getUserId = getUserId;
     this.sort = "newest";
+    this.layout = readLayout();
     this.photos = [];
     this.liked = new Set();
     this.offset = 0;
@@ -44,14 +57,28 @@ export class Stream {
     root.innerHTML = `
       <div class="view-head">
         <div><h1 class="display">${title}</h1><p>${lead}</p></div>
+        <div class="head-tools">
+        <div class="layout-switch" role="group" aria-label="Modo de exibição">
+          <button type="button" data-layout="cards" aria-label="Cartões grandes" aria-pressed="${this.layout === "cards"}">${LAYOUT_ICONS.cards}</button>
+          <button type="button" data-layout="grid" aria-label="Grade" aria-pressed="${this.layout === "grid"}">${LAYOUT_ICONS.grid}</button>
+        </div>
         <label class="sort">Ordenar
           <select data-sort>${Object.entries(SORTS).map(([value, label]) => `<option value="${value}">${label}</option>`).join("")}</select>
         </label>
+        </div>
       </div>
       <div class="stream" data-list></div>
       <div class="stream" data-more hidden><button class="btn btn-ghost btn-block" type="button" data-load-more>Ver mais</button></div>`;
 
     this.list = root.querySelector("[data-list]");
+    this.list.classList.toggle("is-grid", this.layout === "grid");
+    root.querySelectorAll("[data-layout]").forEach(button => button.addEventListener("click", () => {
+      this.layout = button.dataset.layout;
+      writeLayout(this.layout);
+      root.querySelectorAll("[data-layout]").forEach(item => item.setAttribute("aria-pressed", String(item === button)));
+      this.list.classList.toggle("is-grid", this.layout === "grid");
+      this.#render();
+    }));
     this.moreBox = root.querySelector("[data-more]");
     root.querySelector("[data-sort]").addEventListener("change", event => {
       this.sort = event.target.value;
@@ -144,20 +171,22 @@ export class Stream {
     const media = isBoomerang
       ? `<video src="${photo.preview_url}" muted loop playsinline preload="metadata" aria-label="Boomerang de ${escapeHtml(photo.display_name)}"></video><span class="print-badge" title="Boomerang">${icons.loop.replace("<svg", '<svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"')}</span>`
       : `<img src="${photo.preview_url}" alt="Foto de ${escapeHtml(photo.display_name)}" loading="lazy" decoding="async" />`;
+    const initial = escapeHtml(String(photo.display_name || "?").trim().charAt(0).toUpperCase());
+    const ratio = this.layout === "grid" ? "4 / 5" : aspectOf(photo);
     const download = this.mode === "mine"
       ? `<button class="icon-btn" type="button" data-download="${photo.id}" aria-label="Baixar o original">${icons.download.replace("<svg", '<svg fill="none" stroke="currentColor" stroke-width="1.9"')}</button>`
       : "";
     return `
       <article class="print" data-id="${photo.id}">
-        <div class="print-media" style="aspect-ratio:${aspectOf(photo)}">${media}</div>
+        <div class="print-media" style="aspect-ratio:${ratio}">${media}</div>
         <div class="print-caption">
-          <div style="min-width:0"><strong>${escapeHtml(photo.display_name)}</strong><small>${formatRelativeTime(photo.created_at)}</small></div>
-          <div class="print-actions">
+          <div class="author"><span class="author-dot">${initial}</span><span class="author-text"><strong>${escapeHtml(photo.display_name)}</strong><small>${formatRelativeTime(photo.created_at)}</small></span></div>
+        </div>
+        <div class="print-actions">
             ${download}
             <button class="icon-btn like ${liked ? "is-liked" : ""}" type="button" data-like="${photo.id}" aria-pressed="${liked}" aria-label="${liked ? "Descurtir" : "Curtir"}">
               ${icons.heart}<span data-count>${photo.likes_count || 0}</span>
             </button>
-          </div>
         </div>
       </article>`;
   }

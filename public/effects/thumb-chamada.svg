@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96"><defs>
+<g id="av">
+  <clipPath id="avc"><circle r="1"/></clipPath>
+  <g clip-path="url(#avc)">
+    <circle r="1" fill="#d8b36a"/>
+    <path d="M-1 1 Q-.7 .55 0 .55 Q.7 .55 1 1Z" fill="#071a33"/>
+    <rect x="-.17" y=".3" width=".34" height=".34" rx=".1" fill="#e9b88f"/>
+    <ellipse cx="0" cy="-.05" rx=".5" ry=".6" fill="#f2c9a5"/>
+    <path d="M-.56 -.1 Q-.62 -.78 0 -.82 Q.62 -.78 .56 -.1 Q.5 -.5 .12 -.52 Q-.3 -.5 -.56 -.1Z" fill="#3b2415"/>
+    <circle cx="-.2" cy="-.06" r=".055" fill="#2a1a10"/><circle cx=".2" cy="-.06" r=".055" fill="#2a1a10"/>
+    <circle cx="-.3" cy=".12" r=".09" fill="#ee9a8a" opacity=".55"/><circle cx=".3" cy=".12" r=".09" fill="#ee9a8a" opacity=".55"/>
+    <path d="M-.2 .2 Q0 .42 .2 .2" fill="none" stroke="#a24a3a" stroke-width=".05" stroke-linecap="round"/>
+  </g>
+</g></defs><rect x="18" y="8" width="60" height="80" rx="10" fill="#0b2442" stroke="#d8b36a" stroke-width="2.5"/><rect x="48" y="14" width="24" height="32" rx="6" fill="#f5efdf"/><use href="#av" transform="translate(60 30) scale(10)" /><rect x="24" y="72" width="48" height="10" rx="5" fill="#d8b36a" opacity=".8"/></svg>

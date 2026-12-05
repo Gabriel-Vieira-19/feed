@@ -22,9 +22,6 @@ function chip({ id, label, group, thumb, swatch, pressed }) {
 }
 
 export async function openCamera({ restore = null, onPublished = () => {} } = {}) {
-  const query = new URLSearchParams(location.search);
-  const calibrating = query.has("calibrar");
-  const debug = query.has("debug") || calibrating;
   const effects = getEnabledEffects();
 
   const root = document.createElement("div");
@@ -59,7 +56,6 @@ export async function openCamera({ restore = null, onPublished = () => {} } = {}
   const flipButton = root.querySelector('[data-act="flip"]');
 
   let studio = null;
-  let stopCalibration = null;
   let closed = false;
   let mode = "photo"; // "photo" | "boomerang"
   let panel = "filters";
@@ -101,7 +97,6 @@ export async function openCamera({ restore = null, onPublished = () => {} } = {}
     document.removeEventListener("visibilitychange", onVisibility);
     document.removeEventListener("keydown", onKey);
     if (reviewUrl) URL.revokeObjectURL(reviewUrl);
-    stopCalibration?.();
     studio?.dispose();
     root.remove();
     document.documentElement.style.overflow = "";
@@ -144,14 +139,7 @@ export async function openCamera({ restore = null, onPublished = () => {} } = {}
     const body = bottom.querySelector("[data-panel-body]");
     if (!body) return;
     if (panel === "filters") {
-      const s = studio?.sliders || { temperature: 0, contrast: 0, brightness: 0 };
-      body.innerHTML = `
-        <div class="rail">${presets().map(p => chip({ id: p.id, label: p.label, group: "preset", swatch: p.swatch, pressed: (studio?.presetId || "original") === p.id })).join("")}</div>
-        <div class="sliders">
-          ${[["temperature", "Temperatura"], ["contrast", "Contraste"], ["brightness", "Brilho"]].map(([key, label]) => `
-            <div class="slider-row"><label for="adj-${key}">${label}</label>
-              <input id="adj-${key}" type="range" min="-1" max="1" step="0.05" value="${s[key]}" data-slider="${key}" /></div>`).join("")}
-        </div>`;
+      body.innerHTML = `<div class="rail">${presets().map(p => chip({ id: p.id, label: p.label, group: "preset", swatch: p.swatch, pressed: (studio?.presetId || "original") === p.id })).join("")}</div>`;
     } else if (panel === "effects") {
       body.innerHTML = `<div class="rail">${effects.map(e => chip({ id: e.id, label: e.label, group: "effect", thumb: e.thumb, pressed: (studio?.effectId || "none") === e.id })).join("")}</div>`;
     } else {
@@ -187,11 +175,6 @@ export async function openCamera({ restore = null, onPublished = () => {} } = {}
     } else if (target.dataset.act === "shoot") {
       await shoot();
     }
-  });
-
-  bottom.addEventListener("input", event => {
-    const slider = event.target.closest("[data-slider]");
-    if (slider) studio?.setSlider(slider.dataset.slider, slider.value);
   });
 
   async function chooseEffect(target) {
@@ -369,7 +352,6 @@ export async function openCamera({ restore = null, onPublished = () => {} } = {}
         studio = new CameraStudio({
           canvas,
           video,
-          debug,
           onResize: size => {
             videoSize = size;
             layoutStage();
@@ -381,10 +363,6 @@ export async function openCamera({ restore = null, onPublished = () => {} } = {}
       showNote("");
       layoutStage();
       renderControls();
-      if (calibrating && !stopCalibration) {
-        const { mountCalibration } = await import("./calibrar.js");
-        stopCalibration = mountCalibration(root, studio);
-      }
     } catch (error) {
       console.error(error);
       showNote("");
