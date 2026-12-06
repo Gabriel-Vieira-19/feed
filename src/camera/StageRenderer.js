@@ -31,6 +31,8 @@ const FRAGMENT = /* glsl */ `
   uniform float uTintAmount;
   uniform float uSeed;
   uniform vec3 uTint;
+  uniform float uRound;
+  uniform float uRectAspect;
   uniform float uInvert;
   uniform float uSplitAmount;
   uniform vec3 uSplitShadow;
@@ -42,6 +44,13 @@ const FRAGMENT = /* glsl */ `
   varying vec2 vUv;
 
   void main() {
+    if (uRound > 0.0) {
+      // cantos arredondados da janelinha da câmera (modo chamada de vídeo)
+      vec2 halfSize = vec2(uRectAspect, 1.0) * 0.5;
+      vec2 q = abs((vUv - 0.5) * vec2(uRectAspect, 1.0)) - (halfSize - uRound);
+      float dist = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - uRound;
+      if (dist > 0.0) discard;
+    }
     vec2 uv = vUv;
     uv.x = mix(uv.x, 1.0 - uv.x, uMirror);
     vec3 c = texture2D(map, uv).rgb;
@@ -135,6 +144,8 @@ export class StageRenderer {
         uTintAmount: { value: 0 },
         uSeed: { value: 0 },
         uTint: { value: new THREE.Vector3(1, 1, 1) },
+        uRound: { value: 0 },
+        uRectAspect: { value: 9 / 16 },
         uInvert: { value: 0 },
         uSplitAmount: { value: 0 },
         uSplitShadow: { value: new THREE.Vector3(0.5, 0.5, 0.5) },
@@ -253,7 +264,20 @@ export class StageRenderer {
     this.videoMaterial.uniforms.uSeed.value = (time % 1000) * 0.001;
     this.face.tick(time / 1000);
     r.clear(true, true, true);
-    r.render(this.videoScene, this.quadCamera);
+    const pip = this.face.callMode ? this.face.pip : null;
+    if (pip) {
+      // Chamada de vídeo: o aniversariante ocupa a tela e a câmera de quem grava vira a janelinha.
+      r.render(this.face.backScene, this.face.camera);
+      r.setViewport(pip.x * this.width, pip.y * this.height, pip.w * this.width, pip.h * this.height);
+      const u = this.videoMaterial.uniforms;
+      u.uRound.value = 0.09;
+      u.uRectAspect.value = this.width / this.height;
+      r.render(this.videoScene, this.quadCamera);
+      u.uRound.value = 0;
+      r.setViewport(0, 0, this.width, this.height);
+    } else {
+      r.render(this.videoScene, this.quadCamera);
+    }
     if (this.face.isVisible) {
       r.clearDepth();
       r.render(this.face.scene, this.face.camera);

@@ -147,6 +147,8 @@ export async function openCamera({ restore = null, onPublished = () => {} } = {}
   function renderPanelBody() {
     const body = bottom.querySelector("[data-panel-body]");
     if (!body) return;
+    const keepScroll = body.querySelector(".rail")?.scrollLeft || 0;
+    queueMicrotask(() => { const rail = body.querySelector(".rail"); if (rail && keepScroll) rail.scrollLeft = keepScroll; });
     if (panel === "filters") {
       body.innerHTML = `<div class="rail">${presets().map(p => chip({ id: p.id, label: p.label, group: "preset", swatch: p.swatch, pressed: (studio?.presetId || "original") === p.id })).join("")}</div>`;
     } else if (panel === "effects") {
@@ -178,7 +180,7 @@ export async function openCamera({ restore = null, onPublished = () => {} } = {}
     } else if (target.dataset.frame) {
       const ok = await studio?.setFrame(target.dataset.frame);
       if (ok === false) toast("Não foi possível carregar essa moldura.", "error");
-      target.parentElement.querySelectorAll("[data-frame]").forEach(el => el.setAttribute("aria-pressed", String(el.dataset.frame === (studio?.frameId || "none"))));
+      renderPanelBody();
     } else if (target.dataset.effect) {
       await chooseEffect(target);
     } else if (target.dataset.act === "shoot") {
@@ -199,7 +201,7 @@ export async function openCamera({ restore = null, onPublished = () => {} } = {}
         ? "Não foi possível ligar o rastreamento de rosto neste aparelho."
         : "A imagem desse efeito não foi encontrada.", "error", 4500);
     }
-    rail.querySelectorAll("[data-effect]").forEach(el => el.setAttribute("aria-pressed", String(el.dataset.effect === studio.effectId)));
+    renderPanelBody();
   }
 
   /* ---------- captura ---------- */

@@ -90,48 +90,95 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
 }
 
-/** Janelinha de vídeo-chamada (canto da tela). */
-export function callWindow(image, label = "") {
-  const w = 384; const h = 512;
+function stroke(ctx, color, width) { ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = "round"; ctx.lineJoin = "round"; }
+
+/** Fundo da chamada: o aniversariante ocupa a tela toda, como quem está do outro lado. */
+export function callBackground(image, w = 720, h = 1280) {
   const canvas = document.createElement("canvas");
   canvas.width = w; canvas.height = h;
   const ctx = canvas.getContext("2d");
-  ctx.save();
-  ctx.shadowColor = "rgba(0,0,0,.45)"; ctx.shadowBlur = 24;
-  roundRect(ctx, 14, 14, w - 28, h - 28, 34);
-  ctx.fillStyle = "#f5efdf"; ctx.fill();
-  ctx.restore();
-  ctx.save();
-  roundRect(ctx, 22, 22, w - 44, h - 44, 28); ctx.clip();
-  drawCover(ctx, image, 22, 22, w - 44, h - 44);
-  if (label) {
-    const g = ctx.createLinearGradient(0, h - 130, 0, h);
-    g.addColorStop(0, "rgba(7,26,51,0)"); g.addColorStop(1, "rgba(7,26,51,.85)");
-    ctx.fillStyle = g; ctx.fillRect(0, h - 130, w, 130);
-    ctx.fillStyle = "#f5efdf"; ctx.font = "700 34px system-ui, sans-serif"; ctx.textAlign = "center";
-    ctx.fillText(label, w / 2, h - 46);
-  }
-  ctx.restore();
+  const g = ctx.createLinearGradient(0, 0, w, h);
+  g.addColorStop(0, "#16385f"); g.addColorStop(1, "#071a33");
+  ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+  // se a imagem for quadrada/recortada, aparece grande e centralizada; se for uma foto, cobre a tela
+  const wide = image.width / image.height;
+  if (wide > 0.7) drawCover(ctx, image, 0, 0, w, h);
+  else { const s = Math.min(w / image.width, h / image.height); ctx.drawImage(image, (w - image.width * s) / 2, (h - image.height * s) / 2, image.width * s, image.height * s); }
   return canvasTexture(canvas);
 }
 
-/** Barra de botões de uma chamada de vídeo (estética de chamada, só enfeite). */
-export function callBar() {
+/** Topo da chamada: seta de voltar, nome, tempo e o botão de adicionar pessoa. */
+export function callTop(name = "Pedro", time = "00:18") {
   const w = 1024; const h = 230;
   const canvas = document.createElement("canvas");
   canvas.width = w; canvas.height = h;
   const ctx = canvas.getContext("2d");
-  roundRect(ctx, 6, 40, w - 12, h - 40, 52);
-  ctx.fillStyle = "rgba(7,26,51,.72)"; ctx.fill();
-  ctx.fillStyle = "rgba(245,239,223,.5)"; roundRect(ctx, w / 2 - 36, 52, 72, 8, 4); ctx.fill();
-  const items = [["★", "efeitos", "rgba(245,239,223,.18)"], ["•", "mudo", "rgba(245,239,223,.18)"], ["◉", "virar", "rgba(245,239,223,.18)"], ["✕", "encerrar", "#d8463c"]];
-  items.forEach(([glyph, text, color], i) => {
-    const x = 128 + i * 256;
-    ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, 128, 48, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "#f5efdf"; ctx.font = "700 44px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.fillText(glyph, x, 130);
-    ctx.font = "500 26px system-ui, sans-serif"; ctx.textBaseline = "alphabetic";
-    ctx.fillText(text, x, 206);
-  });
+  const g = ctx.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0, "rgba(0,0,0,.55)"); g.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+  stroke(ctx, "#fff", 7);
+  ctx.beginPath(); ctx.moveTo(86, 70); ctx.lineTo(56, 100); ctx.lineTo(86, 130); ctx.stroke(); // voltar
+  ctx.fillStyle = "#fff"; ctx.textAlign = "left";
+  ctx.font = "700 46px system-ui, -apple-system, sans-serif"; ctx.fillText(name, 128, 96);
+  ctx.font = "400 30px system-ui, -apple-system, sans-serif"; ctx.globalAlpha = 0.85; ctx.fillText(time, 128, 138); ctx.globalAlpha = 1;
+  // adicionar pessoa
+  stroke(ctx, "#fff", 6);
+  ctx.beginPath(); ctx.arc(930, 84, 20, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(900, 134); ctx.quadraticCurveTo(930, 104, 960, 134); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(982, 62); ctx.lineTo(982, 94); ctx.moveTo(966, 78); ctx.lineTo(998, 78); ctx.stroke();
+  return canvasTexture(canvas);
+}
+
+/** Controles de chamada de vídeo: mais, vídeo, microfone, virar câmera e encerrar (vermelho). */
+export function callControls() {
+  const w = 1024; const h = 300;
+  const canvas = document.createElement("canvas");
+  canvas.width = w; canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "rgba(24,28,34,.88)";
+  ctx.beginPath();
+  ctx.moveTo(0, h); ctx.lineTo(0, 70); ctx.quadraticCurveTo(0, 20, 50, 20); ctx.lineTo(w - 50, 20); ctx.quadraticCurveTo(w, 20, w, 70); ctx.lineTo(w, h); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = "rgba(255,255,255,.35)"; roundRect(ctx, w / 2 - 40, 34, 80, 8, 4); ctx.fill();
+
+  const cy = 160; const xs = [112, 312, 512, 712, 912];
+  const circle = (x, color) => { ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, cy, 58, 0, Math.PI * 2); ctx.fill(); };
+  const soft = "rgba(255,255,255,.14)";
+  // 1) mais opções (três pontos na vertical)
+  circle(xs[0], soft); ctx.fillStyle = "#fff";
+  for (const dy of [-22, 0, 22]) { ctx.beginPath(); ctx.arc(xs[0], cy + dy, 6, 0, Math.PI * 2); ctx.fill(); }
+  // 2) câmera de vídeo
+  circle(xs[1], soft); stroke(ctx, "#fff", 6);
+  roundRect(ctx, xs[1] - 30, cy - 18, 40, 36, 8); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(xs[1] + 14, cy - 8); ctx.lineTo(xs[1] + 32, cy - 18); ctx.lineTo(xs[1] + 32, cy + 18); ctx.lineTo(xs[1] + 14, cy + 8); ctx.stroke();
+  // 3) microfone
+  circle(xs[2], soft); stroke(ctx, "#fff", 6);
+  roundRect(ctx, xs[2] - 11, cy - 30, 22, 38, 11); ctx.stroke();
+  ctx.beginPath(); ctx.arc(xs[2], cy + 2, 21, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(xs[2], cy + 23); ctx.lineTo(xs[2], cy + 34); ctx.stroke();
+  // 4) virar câmera (duas setas em ciclo)
+  circle(xs[3], soft); stroke(ctx, "#fff", 6);
+  ctx.beginPath(); ctx.arc(xs[3], cy, 24, Math.PI * 1.15, Math.PI * 1.95); ctx.stroke();
+  ctx.beginPath(); ctx.arc(xs[3], cy, 24, Math.PI * 0.15, Math.PI * 0.95); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(xs[3] + 25, cy - 20); ctx.lineTo(xs[3] + 25, cy - 4); ctx.lineTo(xs[3] + 9, cy - 4); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(xs[3] - 25, cy + 20); ctx.lineTo(xs[3] - 25, cy + 4); ctx.lineTo(xs[3] - 9, cy + 4); ctx.stroke();
+  // 5) encerrar: fone de telefone deitado, em vermelho
+  circle(xs[4], "#ea4b4b");
+  ctx.save(); ctx.translate(xs[4], cy + 6); ctx.rotate(Math.PI);
+  stroke(ctx, "#fff", 13);
+  ctx.beginPath(); ctx.moveTo(-30, 6); ctx.quadraticCurveTo(0, -30, 30, 6); ctx.stroke();
+  ctx.lineWidth = 15; ctx.beginPath(); ctx.moveTo(-30, 6); ctx.lineTo(-30, 18); ctx.moveTo(30, 6); ctx.lineTo(30, 18); ctx.stroke();
+  ctx.restore();
+  return canvasTexture(canvas);
+}
+
+/** Contorno arredondado da janelinha com a câmera de quem está gravando. */
+export function pipFrame(aspect, radius, size = 512) {
+  const w = size; const h = Math.round(size / aspect);
+  const canvas = document.createElement("canvas");
+  canvas.width = w; canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  stroke(ctx, "rgba(255,255,255,.95)", 7);
+  roundRect(ctx, 4, 4, w - 8, h - 8, radius * h);
+  ctx.stroke();
   return canvasTexture(canvas);
 }

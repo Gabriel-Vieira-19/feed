@@ -13,7 +13,7 @@
     confetti rostos caindo pela tela (needsFace: false)
     orbit    rostos girando em volta da cabeça
     twin     o rosto dele sobreposto ao seu (opacity em options)
-    call     janelinha de vídeo-chamada no canto (needsFace: false; options.label = nome)
+    call     chamada de vídeo: o aniversariante na tela toda e a sua câmera na janelinha (needsFace: false; options.label = nome, options.time = tempo)
   Opções (`options`): opacity, scale (tattoo), count (confetti/orbit), label e bar (call).
   Novos tipos: adicione um bloco em src/camera/FaceScene.js (setEffect + tick).
   `thumb` é o ícone da lista.
@@ -99,14 +99,14 @@ export const filtrosConfig = {
 
   frames: [
     { id: "none", label: "Sem moldura", src: null },
-    { id: "ouro", label: "Ouro clássico", src: "/frames/ouro.svg" },
-    { id: "floral", label: "Floral", src: "/frames/floral.svg" },
+    { id: "classica", label: "Clássica", src: "/frames/classica.svg" },
+    { id: "monograma", label: "Monograma", src: "/frames/monograma.svg" },
     { id: "arco", label: "Arco", src: "/frames/arco.svg" },
-    { id: "neon", label: "Neon", src: "/frames/neon.svg" },
-    { id: "editorial", label: "Editorial", src: "/frames/editorial.svg" },
-    { id: "filme", label: "Filme", src: "/frames/filme.svg" },
+    { id: "cabine", label: "Cabine", src: "/frames/cabine.svg" },
+    { id: "ingresso", label: "Ingresso", src: "/frames/ingresso.svg" },
+    { id: "numero", label: "Número", src: "/frames/numero.svg" },
+    { id: "visor", label: "Visor", src: "/frames/visor.svg" },
     { id: "confete", label: "Confete", src: "/frames/confete.svg" },
-    { id: "brilho", label: "Brilho", src: "/frames/brilho.svg" },
   ],
 
   effects: [
@@ -116,7 +116,7 @@ export const filtrosConfig = {
     { id: "orbita", label: "Órbita", kind: "orbit", thumb: "/effects/thumb-orbita.svg" },
     { id: "gemeo", label: "Gêmeo", kind: "twin", thumb: "/effects/thumb-gemeo.svg" },
     { id: "bochechas", label: "Bochechas", kind: "cheeks", thumb: "/effects/thumb-bochechas.svg" },
-    { id: "chamada", label: "Chamada", kind: "call", needsFace: false, options: { label: "Pedro" }, thumb: "/effects/thumb-chamada.svg" },
+    { id: "chamada", label: "Chamada", kind: "call", needsFace: false, options: { label: "Pedro", time: "00:18" }, thumb: "/effects/thumb-chamada.svg" },
   ],
 };
 

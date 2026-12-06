@@ -141,6 +141,8 @@ export class CameraStudio {
   /* ---------- moldura e efeito ---------- */
 
   async setFrame(id) {
+    // Efeito e moldura não convivem na mesma publicação: escolher um tira o outro.
+    if (id && id !== "none" && this.effectId !== "none") await this.setEffect("none");
     const frame = filtrosConfig.frames.find(item => item.id === id) || filtrosConfig.frames[0];
     const ok = await this.stage.setFrame(frame.src);
     this.frameId = ok ? frame.id : "none";
@@ -164,6 +166,7 @@ export class CameraStudio {
   /** Devolve { ok, reason }. reason: "tracker" (rastreamento não carregou) ou "image" (arquivo do efeito não existe). */
   async setEffect(id) {
     const effect = getEnabledEffects().find(item => item.id === id) || filtrosConfig.effects[0];
+    if (effect.kind && this.frameId !== "none") await this.setFrame("none");
     if (!effect.kind) {
       this.effectId = "none";
       await this.stage.face.setEffect(effect);

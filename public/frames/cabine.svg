@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1920" width="1080" height="1920"><defs></defs>
+  <path fill-rule="evenodd" fill="#071a33" d="M0 0H1080V1920H0Z M52 52H1028V1590H52Z"/>
+  <rect x="52" y="52" width="976" height="1538" fill="none" stroke="#d8b36a" stroke-width="2"/>
+  <text x="62" y="1760" font-family="'Helvetica Neue', Arial, sans-serif" font-weight="800" font-size="150" fill="#f5efdf" letter-spacing="-2">PEDRO</text>
+  <text x="1018" y="1760" text-anchor="end" font-family="'Helvetica Neue', Arial, sans-serif" font-weight="800" font-size="150" fill="#d8b36a">18</text>
+  <path d="M62 1810 H1018" stroke="#f5efdf" stroke-width="2" opacity=".5"/>
+  <text x="62" y="1858" font-family="'Courier New', monospace" font-size="28" fill="#f5efdf" letter-spacing="6">FESTA DE ANIVERSÁRIO</text>
+  <text x="1018" y="1858" text-anchor="end" font-family="'Courier New', monospace" font-size="28" fill="#f5efdf" letter-spacing="6">Nº 18</text></svg>

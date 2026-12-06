@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { callBar, callWindow, circleSticker, featherFace, loadFirstImage } from "./stickers.js";
+import { callBackground, callControls, callTop, circleSticker, featherFace, loadFirstImage, pipFrame } from "./stickers.js";
 
 /*
   Efeitos feitos com o rosto do aniversariante.
@@ -13,13 +13,19 @@ import { callBar, callWindow, circleSticker, featherFace, loadFirstImage } from 
     call      janelinha de vídeo-chamada no canto, com a imagem dele
 */
 
-// pontos do rosto (índices do modelo de 478 pontos) onde os adesivos da "tatuagem" ficam
+// pontos do rosto (índices do modelo de 478 pontos) onde os adesivos da "tatuagem" ficam.
+// Cobrem a testa até a linha do cabelo, as têmporas, as bochechas, o maxilar e o queixo.
+// [ponto, tamanho relativo à largura do rosto, giro em graus]
 const TATTOO_POINTS = [
-  // [ponto, tamanho relativo à largura do rosto, giro em graus]
-  [151, 0.2, -12], [105, 0.13, 20], [334, 0.15, -25],
-  [50, 0.19, 8], [280, 0.17, -14], [205, 0.12, 30], [425, 0.14, -30],
-  [116, 0.13, -8], [345, 0.12, 18], [1, 0.1, 0],
-  [18, 0.11, 10], [152, 0.16, -6], [172, 0.12, 24], [397, 0.13, -20], [93, 0.1, 14], [323, 0.1, -10],
+  [10, 0.17, -8], [109, 0.14, 18], [338, 0.14, -18], [67, 0.12, 24], [297, 0.12, -24],
+  [151, 0.15, 10], [9, 0.1, 0],
+  [127, 0.13, -14], [356, 0.13, 14], [162, 0.11, 20], [389, 0.11, -20],
+  [117, 0.16, 12], [346, 0.16, -12], [50, 0.14, -6], [280, 0.14, 6],
+  [187, 0.11, 22], [411, 0.11, -22], [213, 0.12, 8], [433, 0.12, -8],
+  [168, 0.09, 0], [4, 0.1, 6], [1, 0.08, 0],
+  [61, 0.1, 14], [291, 0.1, -14],
+  [136, 0.14, 16], [365, 0.14, -16], [58, 0.12, -10], [288, 0.12, 10],
+  [152, 0.15, 4], [148, 0.1, -18], [377, 0.1, 18], [172, 0.1, 12], [397, 0.1, -12],
 ];
 
 export class FaceScene {
@@ -30,6 +36,10 @@ export class FaceScene {
     this.aspect = 9 / 16;
     this.group = new THREE.Group();
     this.scene.add(this.group);
+    this.backScene = new THREE.Scene(); // fundo da chamada de vídeo
+    this.backGroup = new THREE.Group();
+    this.backScene.add(this.backGroup);
+    this.pip = null; // janelinha da câmera na chamada: { x, y, w, h } em frações da imagem, origem embaixo à esquerda
 
     this.effect = null;
     this.sprites = [];
@@ -44,6 +54,7 @@ export class FaceScene {
     this.mirror = true;
   }
 
+  get callMode() { return this.effect?.kind === "call"; }
   get hasEffect() { return Boolean(this.effect); }
   get needsFace() { return this.effect ? this.effect.needsFace !== false : false; }
   get isVisible() { return Boolean(this.effect) && (!this.needsFace || this.hasFace); }
@@ -57,7 +68,7 @@ export class FaceScene {
 
   #clear() {
     for (const sprite of this.sprites) {
-      this.group.remove(sprite.mesh);
+      sprite.mesh.parent?.remove(sprite.mesh);
       sprite.mesh.geometry.dispose();
       sprite.mesh.material.dispose();
     }
@@ -65,14 +76,15 @@ export class FaceScene {
     for (const texture of this.textures) texture.dispose();
     this.textures = [];
     this.effect = null;
+    this.pip = null;
   }
 
-  #sprite(texture, { opacity = 1, order = 1 } = {}) {
+  #sprite(texture, { opacity = 1, order = 1, back = false } = {}) {
     const material = new THREE.MeshBasicMaterial({ map: texture, transparent: true, opacity, depthTest: false, depthWrite: false, toneMapped: false });
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), material);
     mesh.renderOrder = order;
     mesh.visible = false;
-    this.group.add(mesh);
+    (back ? this.backGroup : this.group).add(mesh);
     const sprite = { mesh, px: 0, py: 0, snap: true, data: {} };
     this.sprites.push(sprite);
     return sprite;
@@ -134,11 +146,15 @@ export class FaceScene {
       this.textures.push(texture);
       this.#sprite(texture, { opacity: o.opacity ?? 0.72, order: 2 });
     } else if (effect.kind === "call") {
-      const windowTexture = callWindow(image, o.label || "");
-      const barTexture = callBar();
-      this.textures.push(windowTexture, barTexture);
-      this.#sprite(windowTexture, { order: 3 }).data = { role: "window" };
-      if (o.bar !== false) this.#sprite(barTexture, { order: 2 }).data = { role: "bar" };
+      const bg = callBackground(image);
+      const top = callTop(o.label || "Pedro", o.time || "00:18");
+      const controls = callControls();
+      const frame = pipFrame(this.aspect, 0.09);
+      this.textures.push(bg, top, controls, frame);
+      this.#sprite(bg, { order: 0, back: true }).data = { role: "bg" };
+      this.#sprite(top, { order: 2 }).data = { role: "top" };
+      this.#sprite(controls, { order: 2 }).data = { role: "controls" };
+      this.#sprite(frame, { order: 3 }).data = { role: "pip" };
     }
     this.#layoutStatic();
     return true;
@@ -146,18 +162,21 @@ export class FaceScene {
 
   #layoutStatic() {
     if (this.effect?.kind !== "call") return;
+    const A = this.aspect;
+    const barH = A * (300 / 1024);
+    const topH = A * (230 / 1024);
+    const pipW = A * 0.3;
+    const pipH = pipW / A; // mesma proporção da imagem: a câmera aparece inteira, sem esticar
+    const pipX = A - pipW - A * 0.04;
+    const pipY = barH + 0.025;
+    this.pip = { x: pipX / A, y: pipY, w: pipW / A, h: pipH };
     for (const sprite of this.sprites) {
       const { mesh, data } = sprite;
       mesh.visible = true;
-      if (data.role === "window") {
-        const w = this.aspect * 0.3;
-        mesh.scale.set(w, w * (512 / 384), 1);
-        mesh.position.set(this.aspect - w / 2 - 0.02 * this.aspect, 1 - (w * (512 / 384)) / 2 - 0.045, 0);
-      } else {
-        const w = this.aspect * 0.94;
-        mesh.scale.set(w, w * (230 / 1024), 1);
-        mesh.position.set(this.aspect / 2, (w * (230 / 1024)) / 2 + 0.02, 0);
-      }
+      if (data.role === "bg") { mesh.scale.set(A, 1, 1); mesh.position.set(A / 2, 0.5, 0); }
+      else if (data.role === "top") { mesh.scale.set(A, topH, 1); mesh.position.set(A / 2, 1 - topH / 2 - 0.012, 0); }
+      else if (data.role === "controls") { mesh.scale.set(A, barH, 1); mesh.position.set(A / 2, barH / 2, 0); }
+      else if (data.role === "pip") { mesh.scale.set(pipW, pipH, 1); mesh.position.set(pipX + pipW / 2, pipY + pipH / 2, 0); }
     }
   }
 
@@ -231,28 +250,28 @@ export class FaceScene {
         s.mesh.rotation.z = f.roll + s.data.angle;
       }
     } else if (effect.kind === "orbit") {
+      // Roda na vertical, como uma roda-gigante em volta da cabeça (no plano da tela): sobe de um lado e desce do outro.
       const n = this.sprites.length;
       this.sprites.forEach((s, i) => {
-        const a = time * 0.9 + (i / n) * Math.PI * 2;
-        const depth = (Math.sin(a) + 1) / 2; // 1 = na frente
-        const rx = f.width * 0.95;
-        const ry = f.height * 0.62;
+        const a = time * 1.1 + (i / n) * Math.PI * 2;
+        const rx = f.width * 0.82;
+        const ry = f.height * 0.78;
+        const lx = Math.cos(a) * rx;
+        const ly = Math.sin(a) * ry + f.height * 0.05;
         const cosR = Math.cos(f.roll); const sinR = Math.sin(f.roll);
-        const lx = Math.cos(a) * rx; const ly = Math.sin(a) * ry * 0.35 + f.height * 0.18;
         const x = f.cx + lx * cosR - ly * sinR;
         const y = f.cy + lx * sinR + ly * cosR;
-        const size = f.width * (0.2 + depth * 0.14);
+        const size = f.width * 0.26;
         s.mesh.visible = true;
         this.#follow(s, x, y, k);
         s.mesh.scale.set(size, size, 1);
-        s.mesh.rotation.z = f.roll + Math.cos(a) * 0.25;
-        s.mesh.renderOrder = 2 + Math.round(depth * 10);
-        s.mesh.material.opacity = 0.75 + depth * 0.25;
+        s.mesh.rotation.z = f.roll + Math.sin(a) * 0.2;
+        s.mesh.renderOrder = 2 + i;
       });
     } else if (effect.kind === "twin") {
       const s = this.sprites[0];
       const nose = f.pt(1);
-      const size = f.width * 1.3;
+      const size = f.width * 1.5;
       s.mesh.visible = true;
       this.#follow(s, (nose.x + f.cx) / 2, (nose.y + f.cy) / 2 + f.height * 0.02, k);
       s.mesh.scale.set(size, size * 1.18, 1);

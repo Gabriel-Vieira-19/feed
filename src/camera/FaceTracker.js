@@ -31,6 +31,9 @@ export class FaceTracker {
             baseOptions: { modelAssetPath: modelUrl, delegate },
             runningMode: "VIDEO",
             numFaces: 1,
+            minFaceDetectionConfidence: 0.35,
+            minFacePresenceConfidence: 0.35,
+            minTrackingConfidence: 0.35,
             outputFacialTransformationMatrixes: true,
             outputFaceBlendshapes: false,
           });
