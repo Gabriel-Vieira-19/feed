@@ -99,14 +99,16 @@ export const filtrosConfig = {
 
   frames: [
     { id: "none", label: "Sem moldura", src: null },
-    { id: "classica", label: "Clássica", src: "/frames/classica.svg" },
-    { id: "monograma", label: "Monograma", src: "/frames/monograma.svg" },
-    { id: "arco", label: "Arco", src: "/frames/arco.svg" },
-    { id: "cabine", label: "Cabine", src: "/frames/cabine.svg" },
-    { id: "ingresso", label: "Ingresso", src: "/frames/ingresso.svg" },
-    { id: "numero", label: "Número", src: "/frames/numero.svg" },
-    { id: "visor", label: "Visor", src: "/frames/visor.svg" },
-    { id: "confete", label: "Confete", src: "/frames/confete.svg" },
+    { id: "realeza", label: "Realeza", src: "/frames/realeza.svg" },
+    { id: "cruz", label: "Cruz", src: "/frames/cruz.svg" },
+    { id: "selo", label: "Selo", src: "/frames/selo.svg" },
+    { id: "trofeu", label: "Troféu", src: "/frames/trofeu.svg" },
+    { id: "selecao", label: "Seleção", src: "/frames/selecao.svg" },
+    { id: "tricolor", label: "Tricolor", src: "/frames/tricolor.svg" },
+    { id: "campo", label: "Campo", src: "/frames/campo.svg" },
+    { id: "estadio", label: "Estádio", src: "/frames/estadio.svg" },
+    // desenhada no navegador, com data e hora em tempo real
+    { id: "camcorder", label: "Filmadora", dynamic: "camcorder", thumb: "/frames/thumb-camcorder.svg", src: null },
   ],
 
   effects: [

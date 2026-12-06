@@ -72,7 +72,7 @@ export async function openCamera({ restore = null, onPublished = () => {} } = {}
   /* ---------- tamanho do palco: encaixa a imagem sem cortar e sem esticar ---------- */
   function layoutStage() {
     const box = wrap.getBoundingClientRect();
-    const availW = Math.max(0, box.width - 16);
+    const availW = Math.max(0, box.width);
     const availH = Math.max(0, box.height);
     if (!availW || !availH) return;
     const scale = Math.min(availW / videoSize.width, availH / videoSize.height);
@@ -154,7 +154,7 @@ export async function openCamera({ restore = null, onPublished = () => {} } = {}
     } else if (panel === "effects") {
       body.innerHTML = `<div class="rail">${effects.map(e => chip({ id: e.id, label: e.label, group: "effect", thumb: e.thumb, pressed: (studio?.effectId || "none") === e.id })).join("")}</div>`;
     } else {
-      body.innerHTML = `<div class="rail">${filtrosConfig.frames.map(f => chip({ id: f.id, label: f.label, group: "frame", thumb: f.src, pressed: (studio?.frameId || "none") === f.id })).join("")}</div>`;
+      body.innerHTML = `<div class="rail">${filtrosConfig.frames.map(f => chip({ id: f.id, label: f.label, group: "frame", thumb: f.thumb || f.src, pressed: (studio?.frameId || "none") === f.id })).join("")}</div>`;
     }
   }
   const presets = () => filtrosConfig.colorPresets;

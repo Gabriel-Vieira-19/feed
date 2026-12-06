@@ -40,7 +40,7 @@ Fixos, sem ajuste pelo usuário (original, vintage, dourado, negativo, cinema, a
 
 ### Molduras
 
-PNG ou SVG em retrato (1080x1920) com o centro transparente em `public/frames/`, e um item novo em `frames`. As molduras atuais são geradas por `node scripts/gerar-assets.mjs` (o título "Pedro 18" está no script; edite lá e rode de novo).
+PNG ou SVG em retrato (1080x1920) com o centro transparente em `public/frames/`, e um item novo em `frames`. As molduras atuais (coroa, cruz, selo, troféu, seleção, tricolor, campo, estádio) são geradas por `node scripts/gerar-molduras.mjs`. A "Filmadora" é desenhada no navegador, com data e hora em tempo real (`StageRenderer.js`).
 
 ### Recuperar publicações antigas
 

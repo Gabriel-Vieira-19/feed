@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1920" width="1080" height="1920"><defs></defs>
-  <path transform="translate(62 62) scale(1 1)" d="M0 96 V0 H96" fill="none" stroke="#f5efdf" stroke-width="7" stroke-linecap="square"/><path transform="translate(1018 62) scale(-1 1)" d="M0 96 V0 H96" fill="none" stroke="#f5efdf" stroke-width="7" stroke-linecap="square"/><path transform="translate(62 1858) scale(1 -1)" d="M0 96 V0 H96" fill="none" stroke="#f5efdf" stroke-width="7" stroke-linecap="square"/><path transform="translate(1018 1858) scale(-1 -1)" d="M0 96 V0 H96" fill="none" stroke="#f5efdf" stroke-width="7" stroke-linecap="square"/>
-  <circle cx="76" cy="148" r="14" fill="#e5483c"/>
-  <text x="106" y="160" font-family="'Courier New', monospace" font-weight="700" font-size="38" fill="#f5efdf" letter-spacing="6">REC</text>
-  <text x="1004" y="160" text-anchor="end" font-family="'Courier New', monospace" font-weight="700" font-size="38" fill="#f5efdf" letter-spacing="6">PEDRO 18</text>
-  <text x="76" y="1798" font-family="'Courier New', monospace" font-size="30" fill="#f5efdf" letter-spacing="5">ISO 400   1/60   F2.8</text>
-  <g transform="translate(918 1766)" fill="none" stroke="#f5efdf" stroke-width="4"><rect width="76" height="36" rx="6"/><rect x="80" y="11" width="6" height="14" fill="#f5efdf" stroke="none"/><rect x="7" y="7" width="48" height="22" fill="#f5efdf" stroke="none"/></g></svg>

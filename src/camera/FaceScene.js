@@ -173,9 +173,9 @@ export class FaceScene {
     for (const sprite of this.sprites) {
       const { mesh, data } = sprite;
       mesh.visible = true;
-      if (data.role === "bg") { mesh.scale.set(A, 1, 1); mesh.position.set(A / 2, 0.5, 0); }
+      if (data.role === "bg") { mesh.scale.set(A * 1.04, 1.04, 1); mesh.position.set(A / 2, 0.5, 0); }
       else if (data.role === "top") { mesh.scale.set(A, topH, 1); mesh.position.set(A / 2, 1 - topH / 2 - 0.012, 0); }
-      else if (data.role === "controls") { mesh.scale.set(A, barH, 1); mesh.position.set(A / 2, barH / 2, 0); }
+      else if (data.role === "controls") { mesh.scale.set(A * 1.04, barH + 0.02, 1); mesh.position.set(A / 2, (barH - 0.02) / 2, 0); }
       else if (data.role === "pip") { mesh.scale.set(pipW, pipH, 1); mesh.position.set(pipX + pipW / 2, pipY + pipH / 2, 0); }
     }
   }

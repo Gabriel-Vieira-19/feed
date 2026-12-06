@@ -144,7 +144,7 @@ export class CameraStudio {
     // Efeito e moldura não convivem na mesma publicação: escolher um tira o outro.
     if (id && id !== "none" && this.effectId !== "none") await this.setEffect("none");
     const frame = filtrosConfig.frames.find(item => item.id === id) || filtrosConfig.frames[0];
-    const ok = await this.stage.setFrame(frame.src);
+    const ok = frame.dynamic ? this.stage.setDynamicFrame(frame.dynamic) : await this.stage.setFrame(frame.src);
     this.frameId = ok ? frame.id : "none";
     return ok;
   }
