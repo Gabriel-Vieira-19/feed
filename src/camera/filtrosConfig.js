@@ -105,8 +105,8 @@ export const filtrosConfig = {
     { id: "trofeu", label: "Troféu", src: "/frames/trofeu.svg" },
     { id: "selecao", label: "Seleção", src: "/frames/selecao.svg" },
     { id: "tricolor", label: "Tricolor", src: "/frames/tricolor.svg" },
-    { id: "campo", label: "Campo", src: "/frames/campo.svg" },
-    { id: "estadio", label: "Estádio", src: "/frames/estadio.svg" },
+    { id: "vitral", label: "Vitral", src: "/frames/vitral.svg" },
+    { id: "brasao", label: "Brasão", src: "/frames/brasao.svg" },
     // desenhada no navegador, com data e hora em tempo real
     { id: "camcorder", label: "Filmadora", dynamic: "camcorder", thumb: "/frames/thumb-camcorder.svg", src: null },
   ],

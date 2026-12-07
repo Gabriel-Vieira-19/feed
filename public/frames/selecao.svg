@@ -1,17 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1920" width="1080" height="1920"><defs>
 <linearGradient id="gold" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="260" y2="260" spreadMethod="reflect">
-  <stop offset="0" stop-color="#fff3c9"/><stop offset=".28" stop-color="#e3bd6c"/><stop offset=".55" stop-color="#a97a2c"/><stop offset=".8" stop-color="#e9cf93"/><stop offset="1" stop-color="#8f6420"/>
+  <stop offset="0" stop-color="#f6df9a"/><stop offset=".22" stop-color="#d9a93d"/><stop offset=".5" stop-color="#8a5a16"/><stop offset=".74" stop-color="#e2bb62"/><stop offset="1" stop-color="#6a4210"/>
 </linearGradient>
 <filter id="metal" x="0" y="0" width="1080" height="1920" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
   <feGaussianBlur in="SourceAlpha" stdDeviation="2.4" result="b"/>
-  <feSpecularLighting in="b" surfaceScale="5" specularConstant="1.25" specularExponent="26" lighting-color="#fff4cc" result="s"><feDistantLight azimuth="225" elevation="48"/></feSpecularLighting>
+  <feSpecularLighting in="b" surfaceScale="5" specularConstant=".85" specularExponent="22" lighting-color="#ffe9a8" result="s"><feDistantLight azimuth="225" elevation="48"/></feSpecularLighting>
   <feComposite in="s" in2="SourceAlpha" operator="in" result="si"/>
-  <feComposite in="SourceGraphic" in2="si" operator="arithmetic" k1="0" k2="1" k3=".95" k4="0" result="lit"/>
+  <feComposite in="SourceGraphic" in2="si" operator="arithmetic" k1="0" k2="1" k3=".6" k4="0" result="lit"/>
   <feDropShadow in="lit" dx="3" dy="6" stdDeviation="4.5" flood-color="#000" flood-opacity=".55"/>
 </filter>
 <radialGradient id="ruby" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ff9a9a"/><stop offset=".45" stop-color="#d4202e"/><stop offset="1" stop-color="#5c0610"/></radialGradient>
 <radialGradient id="sapphire" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#a8c8ff"/><stop offset=".45" stop-color="#1f56c4"/><stop offset="1" stop-color="#071f55"/></radialGradient>
 <radialGradient id="emerald" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#9af0c0"/><stop offset=".45" stop-color="#139a5a"/><stop offset="1" stop-color="#03391f"/></radialGradient>
+<linearGradient id="ice" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4fbff"/><stop offset=".35" stop-color="#9fc0e6"/><stop offset=".7" stop-color="#3f6aa6"/><stop offset="1" stop-color="#16325f"/></linearGradient>
+<linearGradient id="crimson" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5a0b17"/><stop offset=".5" stop-color="#b3202f"/><stop offset="1" stop-color="#5a0b17"/></linearGradient>
 <radialGradient id="pearl" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff"/><stop offset=".6" stop-color="#e9e2d2"/><stop offset="1" stop-color="#9d968a"/></radialGradient>
 <radialGradient id="ballShade" cx=".34" cy=".3" r=".85"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".5"/></radialGradient>
 <radialGradient id="ground" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#000" stop-opacity=".55"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
