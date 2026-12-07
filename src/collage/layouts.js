@@ -50,14 +50,16 @@ export const layouts = [
     })(),
   },
   {
-    id: "destaque", label: "Destaque", hint: "3 fotos", w: W, h: 1080, radius: 32,
+    id: "quinteto", label: "Quinteto", hint: "5 fotos", w: W, h: 1920, radius: 30,
     slots: (() => {
-      const pad = 44, gap = 32, bigW = 600;
-      const sw = W - pad * 2 - gap - bigW, sh = (1080 - pad * 2 - gap) / 2;
+      const pad = 44, gap = 30, topH = 880;
+      const bw = (W - pad * 2 - gap) / 2, bh = (1920 - pad * 2 - topH - gap * 2) / 2;
       return [
-        { x: pad, y: pad, w: bigW, h: 1080 - pad * 2 },
-        { x: pad + bigW + gap, y: pad, w: sw, h: sh },
-        { x: pad + bigW + gap, y: pad + sh + gap, w: sw, h: sh },
+        { x: pad, y: pad, w: W - pad * 2, h: topH },
+        { x: pad, y: pad + topH + gap, w: bw, h: bh },
+        { x: pad + bw + gap, y: pad + topH + gap, w: bw, h: bh },
+        { x: pad, y: pad + topH + gap * 2 + bh, w: bw, h: bh },
+        { x: pad + bw + gap, y: pad + topH + gap * 2 + bh, w: bw, h: bh },
       ];
     })(),
   },
@@ -66,8 +68,8 @@ export const layouts = [
     slots: grid({ w: W, h: 1620, cols: 2, rows: 3, pad: 40, gap: 28 }),
   },
   {
-    id: "cinema", label: "Cinema", hint: "3 fotos", w: W, h: 760, radius: 10, film: true,
-    slots: grid({ w: W, h: 760, cols: 3, rows: 1, pad: 36, gap: 22, top: 96, bottom: 96 }),
+    id: "cinema", label: "Cinema", hint: "3 fotos", w: 780, h: 1980, radius: 10, film: true,
+    slots: grid({ w: 780, h: 1980, cols: 1, rows: 3, pad: 110, gap: 26, top: 44, bottom: 44 }),
   },
 ];
 

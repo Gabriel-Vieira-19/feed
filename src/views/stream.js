@@ -1,7 +1,8 @@
 import { config } from "../config.js";
 import { fetchFeed, setLike } from "../lib/supabase.js";
-import { downloadOriginal } from "../lib/drive.js";
-import { downloadBlob, escapeHtml, formatRelativeTime, clamp } from "../lib/utils.js";
+import { downloadOriginal, publishCapture } from "../lib/drive.js";
+import { deleteDraft, listDrafts } from "../lib/drafts.js";
+import { downloadBlob, escapeHtml, formatRelativeTime, clamp, uuid } from "../lib/utils.js";
 import { icons } from "../ui/icons.js";
 import { toast } from "../ui/toast.js";
 
@@ -28,7 +29,7 @@ function writeLayout(value) {
 
 function aspectOf(photo) {
   const ratio = photo.width && photo.height ? photo.width / photo.height : 4 / 5;
-  return clamp(ratio, 0.56, 1.25).toFixed(4);
+  return clamp(ratio, 0.66, 1).toFixed(4);
 }
 
 /**
@@ -36,7 +37,9 @@ function aspectOf(photo) {
  * mode "all": todas as pessoas. mode "mine": só do usuário, com botão de baixar o original.
  */
 export class Stream {
-  constructor({ root, mode, getUserId }) {
+  constructor({ root, mode, getUserId, onPublished = () => {} }) {
+    this.onPublished = onPublished;
+    this.draftUrls = [];
     this.root = root;
     this.mode = mode;
     this.getUserId = getUserId;
@@ -67,10 +70,13 @@ export class Stream {
         </label>
         </div>
       </div>
+      ${mode === "mine" ? '<div class="drafts" data-drafts hidden></div>' : ""}
       <div class="stream" data-list></div>
       <div class="stream" data-more hidden><button class="btn btn-ghost btn-block" type="button" data-load-more>Ver mais</button></div>`;
 
     this.list = root.querySelector("[data-list]");
+    this.draftsBox = root.querySelector("[data-drafts]");
+    this.draftsBox?.addEventListener("click", event => this.#onDraftClick(event));
     this.list.classList.toggle("is-grid", this.layout === "grid");
     root.querySelectorAll("[data-layout]").forEach(button => button.addEventListener("click", () => {
       this.layout = button.dataset.layout;
@@ -101,6 +107,7 @@ export class Stream {
   }
 
   async load(reset = false, silent = false) {
+    if (reset && this.mode === "mine") this.loadDrafts();
     if (this.loading) return;
     this.loading = true;
     if (reset) {
@@ -128,6 +135,68 @@ export class Stream {
       if (reset && !this.photos.length) this.#renderError();
     } finally {
       this.loading = false;
+    }
+  }
+
+  /** Rascunhos (só em Meus cliques): fotos e colagens guardadas neste aparelho, sem publicar. */
+  async loadDrafts() {
+    if (!this.draftsBox) return;
+    this.draftUrls.forEach(url => URL.revokeObjectURL(url));
+    this.draftUrls = [];
+    this.drafts = await listDrafts();
+    if (!this.drafts.length) {
+      this.draftsBox.hidden = true;
+      this.draftsBox.innerHTML = "";
+      return;
+    }
+    this.draftsBox.hidden = false;
+    this.draftsBox.innerHTML = `<h2>Rascunhos neste aparelho</h2>${this.drafts.map(draft => {
+      const url = URL.createObjectURL(draft.blob);
+      this.draftUrls.push(url);
+      return `<div class="draft-row" data-draft="${draft.id}">
+        <img src="${url}" alt="Rascunho" />
+        <div class="meta"><div><strong>${draft.kind === "colagem" ? "Colagem" : "Foto"}</strong><br /><small>Só você vê. ${formatRelativeTime(new Date(draft.createdAt).toISOString())}</small></div>
+          <div class="admin-row">
+            <button class="btn btn-primary btn-small" type="button" data-draft-act="publish">Publicar</button>
+            <button class="btn btn-ghost btn-small" type="button" data-draft-act="download">Baixar</button>
+            <button class="btn btn-danger btn-small" type="button" data-draft-act="delete">Excluir</button>
+          </div></div></div>`;
+    }).join("")}`;
+  }
+
+  async #onDraftClick(event) {
+    const button = event.target.closest("[data-draft-act]");
+    if (!button || button.disabled) return;
+    const row = button.closest("[data-draft]");
+    const draft = this.drafts?.find(item => item.id === row.dataset.draft);
+    if (!draft) return;
+    const act = button.dataset.draftAct;
+    if (act === "delete") {
+      if (!window.confirm("Excluir este rascunho?")) return;
+      await deleteDraft(draft.id);
+      return this.loadDrafts();
+    }
+    if (act === "download") {
+      const file = new File([draft.blob], `${draft.kind}-${draft.id.slice(0, 6)}.jpg`, { type: draft.blob.type || "image/jpeg" });
+      if (navigator.canShare?.({ files: [file] })) {
+        try { await navigator.share({ files: [file] }); return; } catch (error) { if (error?.name === "AbortError") return; }
+      }
+      return downloadBlob(draft.blob, file.name);
+    }
+    if (!navigator.onLine) return toast("Você está sem internet. Tente de novo quando voltar.", "error");
+    row.querySelectorAll("button").forEach(item => { item.disabled = true; });
+    button.textContent = "0%";
+    try {
+      const photo = await publishCapture({ blob: draft.blob, mediaType: "photo", uploadGroupId: uuid(), width: draft.width, height: draft.height }, progress => {
+        button.textContent = `${Math.round(progress.value * 100)}%`;
+      });
+      await deleteDraft(draft.id);
+      toast("Publicado");
+      this.onPublished(photo);
+    } catch (error) {
+      toast(error.message || "Não foi possível publicar agora.", "error", 5000);
+      row.querySelectorAll("button").forEach(item => { item.disabled = false; });
+      button.textContent = "Publicar";
     }
   }
 
@@ -292,6 +361,7 @@ export class Stream {
   }
 
   destroy() {
+    this.draftUrls.forEach(url => URL.revokeObjectURL(url));
     this.observer?.disconnect();
     this.hideGuarded?.();
   }

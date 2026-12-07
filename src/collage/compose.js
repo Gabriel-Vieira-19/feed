@@ -44,11 +44,11 @@ export function drawCollage(ctx, layout, themeId, photos, { scale = 1, showEmpty
   ctx.fillRect(0, 0, layout.w, layout.h);
 
   if (layout.film) {
-    // furinhos de filme em cima e embaixo
+    // furinhos de filme nas laterais
     ctx.fillStyle = "#f5efdf";
-    const holeW = 34, holeH = 26, step = 60;
-    for (const y of [34, layout.h - 34 - holeH]) {
-      for (let x = 24; x < layout.w - holeW; x += step) {
+    const holeW = 26, holeH = 34, step = 62;
+    for (const x of [40, layout.w - 40 - holeW]) {
+      for (let y = 30; y < layout.h - holeH; y += step) {
         roundedPath(ctx, x, y, holeW, holeH, 7);
         ctx.fill();
       }

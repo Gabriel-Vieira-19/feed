@@ -1,5 +1,6 @@
 import { filtrosConfig, getEnabledEffects } from "../camera/filtrosConfig.js";
 import { publishCapture } from "../lib/drive.js";
+import { saveDraft } from "../lib/drafts.js";
 import { clearPendingCapture, savePendingCapture } from "../lib/pending-upload.js";
 import { escapeHtml, uuid } from "../lib/utils.js";
 import { icons } from "../ui/icons.js";
@@ -25,7 +26,7 @@ function chip({ id, label, group, thumb, swatch, pressed }) {
   Modo "pick" (usado pelas colagens): só foto, sem boomerang, sem publicar e sem galeria.
   Ao confirmar, chama onPick({ blob, width, height }) e fecha. Só entra imagem tirada aqui dentro.
 */
-export async function openCamera({ restore = null, onPublished = () => {}, pick = null } = {}) {
+export async function openCamera({ restore = null, onPublished = () => {}, onSaved = () => {}, pick = null } = {}) {
   const effects = getEnabledEffects();
 
   const root = document.createElement("div");
@@ -34,10 +35,6 @@ export async function openCamera({ restore = null, onPublished = () => {}, pick 
   root.setAttribute("aria-modal", "true");
   root.setAttribute("aria-label", "Câmera da festa");
   root.innerHTML = `
-    <div class="studio-top">
-      <button class="round-btn" type="button" data-act="close" aria-label="Fechar câmera">${icons.close}</button>
-      <button class="round-btn" type="button" data-act="flip" aria-label="Virar câmera">${icons.flip}</button>
-    </div>
     <div class="stage-wrap" data-wrap>
       <div class="stage" data-stage style="width:0;height:0">
         <video class="is-source" playsinline muted autoplay></video>
@@ -46,6 +43,11 @@ export async function openCamera({ restore = null, onPublished = () => {}, pick 
         <div class="stage-note" data-note hidden></div>
       </div>
     </div>
+    <div class="studio-top">
+      <button class="round-btn glass" type="button" data-act="close" aria-label="Fechar câmera">${icons.close}</button>
+      <button class="round-btn glass" type="button" data-act="flip" aria-label="Virar câmera">${icons.flip}</button>
+    </div>
+    <div class="studio-rail" data-rail></div>
     <div class="studio-bottom" data-bottom></div>`;
   document.body.appendChild(root);
   document.documentElement.style.overflow = "hidden";
@@ -57,12 +59,13 @@ export async function openCamera({ restore = null, onPublished = () => {}, pick 
   const note = root.querySelector("[data-note]");
   const recBar = root.querySelector("[data-recbar]");
   const bottom = root.querySelector("[data-bottom]");
+  const rail = root.querySelector("[data-rail]");
   const flipButton = root.querySelector('[data-act="flip"]');
 
   let studio = null;
   let closed = false;
   let mode = "photo"; // "photo" | "boomerang"
-  let panel = "filters";
+  let panel = null; // "filters" | "effects" | null (câmera limpa, como no Instagram)
   let busy = false;
   let capture = null; // { blob, mediaType, uploadGroupId, durationMs, width, height }
   let reviewUrl = null;
@@ -124,20 +127,20 @@ export async function openCamera({ restore = null, onPublished = () => {}, pick 
 
   /* ---------- painel inferior: controles ---------- */
   function renderControls() {
-    const presets = filtrosConfig.colorPresets;
+    rail.hidden = false;
+    rail.innerHTML = `
+      <button class="rail-btn" type="button" data-panel="filters" aria-pressed="${panel === "filters"}"><span class="glass">${icons.palette}</span><small>Filtros</small></button>
+      <button class="rail-btn" type="button" data-panel="effects" aria-pressed="${panel === "effects"}"><span class="glass">${icons.sparkle}</span><small>Efeitos</small></button>`;
     bottom.innerHTML = `
-      <div class="panel-tabs" role="tablist" aria-label="Ajustes">
-        <button class="panel-tab" role="tab" type="button" data-panel="filters" aria-selected="${panel === "filters"}">Filtros</button>
-        <button class="panel-tab" role="tab" type="button" data-panel="effects" aria-selected="${panel === "effects"}">Efeitos</button>
-      </div>
       <div data-panel-body></div>
       <div class="capture-row">
-        <div class="mode-switch" role="group" aria-label="Tipo de registro">
-          <button type="button" data-mode="photo" aria-pressed="${mode === "photo"}">${pick ? escapeHtml(pick.title || "Foto") : "Foto"}</button>
-          ${pick ? "" : `<button type="button" data-mode="boomerang" aria-pressed="${mode === "boomerang"}" ${studio?.supportsBoomerang === false ? "disabled title=\"Este navegador não grava boomerang\"" : ""}>Boomerang</button>`}
-        </div>
+        <span></span>
         <button class="shutter" type="button" data-act="shoot" aria-label="${mode === "photo" ? "Tirar foto" : "Gravar boomerang"}"><span>${escapeHtml(shutterLabel())}</span></button>
         <span></span>
+      </div>
+      <div class="mode-switch" role="group" aria-label="Tipo de registro">
+        <button type="button" data-mode="photo" aria-pressed="${mode === "photo"}">${pick ? escapeHtml(pick.title || "Foto") : "Foto"}</button>
+        ${pick ? "" : `<button type="button" data-mode="boomerang" aria-pressed="${mode === "boomerang"}" ${studio?.supportsBoomerang === false ? "disabled title=\"Este navegador não grava boomerang\"" : ""}>Boomerang</button>`}
       </div>`;
     renderPanelBody();
   }
@@ -152,7 +155,9 @@ export async function openCamera({ restore = null, onPublished = () => {}, pick 
     if (!body) return;
     const keepScroll = body.querySelector(".rail")?.scrollLeft || 0;
     queueMicrotask(() => { const rail = body.querySelector(".rail"); if (rail && keepScroll) rail.scrollLeft = keepScroll; });
-    if (panel === "filters") {
+    if (!panel) {
+      body.innerHTML = "";
+    } else if (panel === "filters") {
       body.innerHTML = `<div class="rail">${presets().map(p => chip({ id: p.id, label: p.label, group: "preset", swatch: p.swatch, pressed: (studio?.presetId || "original") === p.id })).join("")}</div>`;
     } else if (panel === "effects") {
       body.innerHTML = `<div class="rail">${effects.map(e => chip({ id: e.id, label: e.label, group: "effect", thumb: e.thumb, pressed: (studio?.effectId || "none") === e.id })).join("")}</div>`;
@@ -160,14 +165,14 @@ export async function openCamera({ restore = null, onPublished = () => {}, pick 
   }
   const presets = () => filtrosConfig.colorPresets;
 
-  bottom.addEventListener("click", async event => {
+  const onControls = async event => {
     if (busy) return;
     const target = event.target.closest("button");
     if (!target) return;
 
     if (target.dataset.panel) {
-      panel = target.dataset.panel;
-      bottom.querySelectorAll("[data-panel]").forEach(el => el.setAttribute("aria-selected", String(el.dataset.panel === panel)));
+      panel = panel === target.dataset.panel ? null : target.dataset.panel;
+      rail.querySelectorAll("[data-panel]").forEach(el => el.setAttribute("aria-pressed", String(el.dataset.panel === panel)));
       renderPanelBody();
     } else if (target.dataset.mode) {
       mode = target.dataset.mode;
@@ -183,7 +188,9 @@ export async function openCamera({ restore = null, onPublished = () => {}, pick 
     } else if (target.dataset.act === "shoot") {
       await shoot();
     }
-  });
+  };
+  bottom.addEventListener("click", onControls);
+  rail.addEventListener("click", onControls);
 
   async function chooseEffect(target) {
     const id = target.dataset.effect;
@@ -272,6 +279,7 @@ export async function openCamera({ restore = null, onPublished = () => {}, pick 
       reviewVideo.play?.().catch(() => {});
     }
     flipButton.hidden = true;
+    rail.hidden = true;
 
     bottom.innerHTML = `
       <div class="upload-info" data-info hidden>
@@ -281,8 +289,10 @@ export async function openCamera({ restore = null, onPublished = () => {}, pick 
       </div>
       <div class="review-actions">
         <button class="btn btn-primary btn-block" type="button" data-act="publish">${pick ? "Usar esta foto" : "Publicar na festa"}</button>
+        ${pick || capture.mediaType === "boomerang" ? "" : `<button class="btn btn-ghost btn-block" type="button" data-act="draft">Salvar em Meus cliques (sem publicar)</button>`}
         <button class="btn btn-ghost btn-block" type="button" data-act="retake">${capture.mediaType === "boomerang" ? "Gravar outro" : "Tirar outra"}</button>
       </div>`;
+    bottom.querySelector('[data-act="draft"]')?.addEventListener("click", saveForLater);
     bottom.querySelector('[data-act="publish"]').addEventListener("click", publish);
     bottom.querySelector('[data-act="retake"]').addEventListener("click", retake);
   }
@@ -306,10 +316,22 @@ export async function openCamera({ restore = null, onPublished = () => {}, pick 
     renderControls();
   }
 
+  async function saveForLater() {
+    if (busy || !capture) return;
+    const draft = await saveDraft(capture.blob, { kind: "foto", width: capture.width, height: capture.height });
+    if (!draft) return toast("Não foi possível guardar neste aparelho. Publique agora ou tire outra.", "error", 5000);
+    await clearPendingCapture();
+    toast("Guardada em Meus cliques. Publique quando quiser.");
+    close();
+    onSaved(draft);
+  }
+
   async function publish() {
     if (busy || !capture) return;
     if (pick) {
       const result = { blob: capture.blob, width: capture.width, height: capture.height };
+      // Toda foto tirada na colagem também fica guardada em Meus cliques para usar de novo.
+      saveDraft(capture.blob, { kind: "foto", width: capture.width, height: capture.height }).catch(() => {});
       close();
       pick.onPick(result);
       return;
@@ -359,6 +381,7 @@ export async function openCamera({ restore = null, onPublished = () => {}, pick 
   async function startCamera() {
     showNote("Abrindo a câmera…");
     bottom.innerHTML = "";
+    rail.hidden = true;
     try {
       const { CameraStudio } = await import("../camera/CameraStudio.js");
       if (closed) return;
@@ -400,6 +423,7 @@ export async function openCamera({ restore = null, onPublished = () => {}, pick 
      uma foto tirada com o app de câmera do celular, só que sem filtros e efeitos. */
   function renderCameraFallback(error) {
     flipButton.hidden = true;
+    rail.hidden = true;
     if (pick) {
       bottom.innerHTML = `
         <div class="upload-info"><strong>${escapeHtml(error?.message || "A câmera não abriu.")}</strong>

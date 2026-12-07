@@ -76,11 +76,11 @@ function startApp(profile) {
     });
     if (tab === "collage" && !state.collageMounted) {
       state.collageMounted = true;
-      import("./views/collage.js").then(({ mountCollageSection }) => mountCollageSection(views.collage, { onPublished: afterPublish }));
+      import("./views/collage.js").then(({ mountCollageSection }) => mountCollageSection(views.collage, { getUserId, onPublished: afterPublish, onSaved: afterSaved }));
     }
     if (tab === "mine") {
       if (!state.mine) {
-        state.mine = new Stream({ root: views.mine, mode: "mine", getUserId });
+        state.mine = new Stream({ root: views.mine, mode: "mine", getUserId, onPublished: () => afterPublish() });
         state.mine.load(true);
       } else {
         state.mine.load(true, true);
@@ -90,6 +90,10 @@ function startApp(profile) {
   }
 
   app.querySelectorAll("[data-tab]").forEach(button => button.addEventListener("click", () => showTab(button.dataset.tab)));
+
+  function afterSaved() {
+    showTab("mine");
+  }
 
   function afterPublish() {
     showTab("feed");
@@ -108,6 +112,7 @@ function startApp(profile) {
       await openCamera({
         restore,
         onPublished: afterPublish,
+        onSaved: afterSaved,
       });
     } catch (error) {
       console.error(error);

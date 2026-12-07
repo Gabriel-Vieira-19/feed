@@ -38,9 +38,9 @@ Todos os efeitos (tatuagem, confete, órbita, gêmeo, bochechas, chamada de víd
 
 Fixos, sem ajuste pelo usuário (original, vintage, dourado, negativo, cinema, azul e ouro, neon, rosé, sépia, gelo, lomo, P&B, noir). Para criar outro, copie um item de `colorPresets`.
 
-### Colagens
+### Colagens e rascunhos
 
-Aba **Colagens**: o usuário escolhe um modelo (`src/collage/layouts.js`), tira cada foto pela câmera do app (com filtros e efeitos ou sem nada) e publica a colagem pronta como uma foto comum. Não há caminho para fotos da galeria: o modo "pick" de `views/camera.js` só devolve o que sai da câmera de dentro do app. Para criar um modelo novo, adicione um item em `layouts` (tamanho final e lista de quadros).
+Aba **Colagens** (sempre na vertical): o usuário escolhe o modelo (`src/collage/layouts.js`), vê a forma da colagem, toca no quadro desejado e escolhe a origem: câmera do app (com filtros e efeitos ou sem nada) ou suas fotos de **Meus cliques** (publicadas e rascunhos). Não há caminho para a galeria do aparelho. A colagem pode ser publicada ou guardada como rascunho. Fotos tiradas na câmera podem ser guardadas em Meus cliques sem publicar. Os rascunhos ficam só no aparelho (IndexedDB, `src/lib/drafts.js`), com limite de 60, e podem ser publicados, baixados ou excluídos em Meus cliques.
 
 ### Proteção contra prints
 
