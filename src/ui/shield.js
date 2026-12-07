@@ -14,6 +14,7 @@ function shield() {
 }
 
 function show() {
+  document.dispatchEvent(new Event("capture-guard"));
   window.clearTimeout(hideTimer);
   shield()?.classList.add("is-visible");
 }
@@ -57,6 +58,11 @@ export function initScreenshotProtection() {
   };
   document.addEventListener("keydown", onKey, true);
   document.addEventListener("keyup", onKey, true);
+  // Atalhos de captura do desktop: Cmd+Shift+3/4/5 (Mac), Win+Shift+S (Windows), Ctrl+Shift+S.
+  document.addEventListener("keydown", event => {
+    const shot = ["Digit3", "Digit4", "Digit5", "KeyS"].includes(event.code);
+    if (shot && event.shiftKey && (event.metaKey || event.ctrlKey)) flash(2200);
+  }, true);
   document.addEventListener("keydown", event => {
     if ((event.ctrlKey || event.metaKey) && String(event.key).toLowerCase() === "p") {
       event.preventDefault();
@@ -65,7 +71,7 @@ export function initScreenshotProtection() {
   }, true);
 
   document.addEventListener("contextmenu", event => {
-    if (event.target.closest?.("img, video, canvas, .print")) event.preventDefault();
+    if (event.target.closest?.("img, video, canvas, .print, .collage-editor")) event.preventDefault();
   });
   document.addEventListener("dragstart", event => {
     if (event.target.closest?.("img, video, canvas")) event.preventDefault();

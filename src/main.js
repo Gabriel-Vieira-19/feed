@@ -45,16 +45,20 @@ function startApp(profile) {
       </header>
       <div data-banner></div>
       <section data-view="feed" aria-label="Feed da festa"></section>
+      <section data-view="collage" aria-label="Colagens" hidden></section>
       <section data-view="mine" aria-label="Meus cliques" hidden></section>
       <nav class="tabbar" aria-label="Navegação">
         <button class="tab" type="button" data-tab="feed" aria-current="page">${icons.feed}<span>Feed</span></button>
+        <button class="tab" type="button" data-tab="collage">${icons.collage}<span>Colagens</span></button>
         <button class="shutter-open" type="button" data-open-camera aria-label="Abrir a câmera">${escapeHtml(number || "")}${number ? "" : icons.heart}</button>
         <button class="tab" type="button" data-tab="mine">${icons.user}<span>Meus cliques</span></button>
+        <button class="tab" type="button" data-tab-profile>${icons.pencil}<span>Meu nome</span></button>
       </nav>
     </div>`;
 
   const views = {
     feed: app.querySelector('[data-view="feed"]'),
+    collage: app.querySelector('[data-view="collage"]'),
     mine: app.querySelector('[data-view="mine"]'),
   };
   const banner = app.querySelector("[data-banner]");
@@ -70,6 +74,10 @@ function startApp(profile) {
       if (button.dataset.tab === tab) button.setAttribute("aria-current", "page");
       else button.removeAttribute("aria-current");
     });
+    if (tab === "collage" && !state.collageMounted) {
+      state.collageMounted = true;
+      import("./views/collage.js").then(({ mountCollageSection }) => mountCollageSection(views.collage, { onPublished: afterPublish }));
+    }
     if (tab === "mine") {
       if (!state.mine) {
         state.mine = new Stream({ root: views.mine, mode: "mine", getUserId });
@@ -83,6 +91,13 @@ function startApp(profile) {
 
   app.querySelectorAll("[data-tab]").forEach(button => button.addEventListener("click", () => showTab(button.dataset.tab)));
 
+  function afterPublish() {
+    showTab("feed");
+    feed.load(true);
+    state.mine?.load(true, true);
+    banner.innerHTML = "";
+  }
+
   /* ---------- câmera ---------- */
   let cameraOpen = false;
   async function launchCamera(restore = null) {
@@ -92,12 +107,7 @@ function startApp(profile) {
       const { openCamera } = await import("./views/camera.js");
       await openCamera({
         restore,
-        onPublished: () => {
-          showTab("feed");
-          feed.load(true);
-          state.mine?.load(true, true);
-          banner.innerHTML = "";
-        },
+        onPublished: afterPublish,
       });
     } catch (error) {
       console.error(error);
@@ -115,7 +125,7 @@ function startApp(profile) {
   app.querySelector("[data-open-camera]").addEventListener("click", () => launchCamera());
 
   /* ---------- nome ---------- */
-  app.querySelector("[data-profile]").addEventListener("click", async () => {
+  const renameProfile = async () => {
     const answer = window.prompt("Como você quer aparecer nas publicações?", state.profile.display_name);
     if (answer === null) return;
     const clean = normalizeName(answer);
@@ -129,7 +139,9 @@ function startApp(profile) {
     } catch {
       toast("Não foi possível trocar o nome agora.", "error");
     }
-  });
+  };
+  app.querySelector("[data-profile]").addEventListener("click", renameProfile);
+  app.querySelector("[data-tab-profile]").addEventListener("click", renameProfile);
 
   /* ---------- tempo real ---------- */
   let reloadTimer = 0;

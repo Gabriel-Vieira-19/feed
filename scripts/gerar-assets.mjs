@@ -1,5 +1,4 @@
-// Gera as imagens do app: rosto genérico do aniversariante e ícones dos efeitos. (Molduras: scripts/gerar-molduras.mjs)
-// Uso: node scripts/gerar-assets.mjs     (os arquivos ficam em public/effects e public/frames)
+// Gera as imagens do app: rosto genérico do aniversariante e ícones dos efeitos.
 import { mkdirSync, writeFileSync } from "node:fs";
 
 const NAVY = "#071a33", NAVY2 = "#0b2442", GOLD = "#d8b36a", GOLD2 = "#ead39d", CREAM = "#f5efdf";
@@ -12,7 +11,6 @@ const svg = (w, h, body, defs = "") => `<svg xmlns="http://www.w3.org/2000/svg" 
 const write = (path, text) => writeFileSync(path, text);
 
 mkdirSync("public/effects", { recursive: true });
-mkdirSync("public/frames", { recursive: true });
 
 /* ---------- rosto genérico (raio 1, centrado em 0,0) ---------- */
 const AVATAR = `

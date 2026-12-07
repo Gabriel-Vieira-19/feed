@@ -2,10 +2,9 @@ import * as THREE from "three";
 import { FaceScene } from "./FaceScene.js";
 
 /*
-  Um único canvas WebGL desenha tudo, em três camadas:
+  Um único canvas WebGL desenha tudo, em duas camadas:
     1. vídeo da câmera passando pelo shader de cor (filtros, temperatura, contraste, brilho)
     2. cena Three.js com os efeitos do rosto do aniversariante (adesivos presos aos pontos do rosto)
-    3. moldura da festa
   Como é tudo o mesmo canvas, o que aparece na prévia é exatamente o que vira foto ou boomerang,
   igual no iPhone e no Android (não depende de ctx.filter, que falha no Safari).
 */
@@ -161,16 +160,6 @@ export class StageRenderer {
     // camada 2: rosto
     this.face = new FaceScene({ config: faceConfig });
 
-    // camada 3: moldura
-    this.frameScene = new THREE.Scene();
-    this.frameMaterial = new THREE.MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false });
-    this.frameMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.frameMaterial);
-    this.frameMesh.visible = false;
-    this.frameScene.add(this.frameMesh);
-    this.frameAspect = 9 / 16;
-    this.textureLoader = new THREE.TextureLoader();
-    this.frameTextures = new Map();
-
     this.videoTexture = null;
     this.width = 1080;
     this.height = 1920;
@@ -194,7 +183,6 @@ export class StageRenderer {
     this.renderer.setSize(this.width, this.height, false);
     this.videoMaterial.uniforms.uResolution.value.set(this.width, this.height);
     this.face.setAspect(this.width / this.height);
-    this.#fitFrame();
   }
 
   setMirror(mirror) {
@@ -222,99 +210,6 @@ export class StageRenderer {
     u.uDuoB.value.set(...p.duoB);
   }
 
-  /** Moldura desenhada no navegador, com data e hora em tempo real (ex.: "camcorder"). */
-  setDynamicFrame(kind) {
-    if (kind !== "camcorder") return false;
-    if (!this.dynamicFrame) {
-      const canvas = document.createElement("canvas");
-      canvas.width = 1080; canvas.height = 1920;
-      const texture = new THREE.CanvasTexture(canvas);
-      texture.colorSpace = THREE.SRGBColorSpace;
-      texture.minFilter = THREE.LinearFilter;
-      texture.generateMipmaps = false;
-      this.dynamicFrame = { canvas, ctx: canvas.getContext("2d"), texture, stamp: "" };
-    }
-    this.frameMaterial.map = this.dynamicFrame.texture;
-    this.frameMaterial.needsUpdate = true;
-    this.frameAspect = 1080 / 1920;
-    this.dynamicActive = true;
-    this.dynamicFrame.stamp = "";
-    this.#drawCamcorder(Date.now());
-    this.frameMesh.visible = true;
-    this.#fitFrame();
-    return true;
-  }
-
-  #drawCamcorder(now) {
-    const d = this.dynamicFrame;
-    const blink = Math.floor(now / 500) % 2 === 0;
-    const date = new Date(now);
-    const pad = n => String(n).padStart(2, "0");
-    const stamp = `${date.getFullYear()}${date.getMonth()}${date.getDate()}${date.getHours()}${date.getMinutes()}${date.getSeconds()}${blink}`;
-    if (stamp === d.stamp) return;
-    d.stamp = stamp;
-    const ctx = d.ctx;
-    const W = 1080, H = 1920, m = 62, L = 96;
-    ctx.clearRect(0, 0, W, H);
-    ctx.strokeStyle = "#f5efdf"; ctx.lineWidth = 7; ctx.lineCap = "square";
-    for (const [x, y, sx, sy] of [[m, m, 1, 1], [W - m, m, -1, 1], [m, H - m, 1, -1], [W - m, H - m, -1, -1]]) {
-      ctx.beginPath(); ctx.moveTo(x, y + sy * L); ctx.lineTo(x, y); ctx.lineTo(x + sx * L, y); ctx.stroke();
-    }
-    ctx.shadowColor = "rgba(0,0,0,.6)"; ctx.shadowBlur = 6;
-    ctx.fillStyle = blink ? "#e5483c" : "rgba(229,72,60,.25)";
-    ctx.beginPath(); ctx.arc(m + 22, m + 92, 15, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "#f5efdf"; ctx.font = "700 40px 'Courier New', monospace"; ctx.textAlign = "left";
-    ctx.fillText("REC", m + 52, m + 106);
-    const months = ["JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "OUT", "NOV", "DEZ"];
-    ctx.textAlign = "right";
-    ctx.fillText(`${pad(date.getDate())} ${months[date.getMonth()]} ${date.getFullYear()}`, W - m - 20, m + 106);
-    ctx.font = "700 46px 'Courier New', monospace";
-    ctx.fillText(`${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`, W - m - 20, m + 160);
-    // bateria
-    ctx.shadowBlur = 0; ctx.strokeStyle = "#f5efdf"; ctx.lineWidth = 5;
-    ctx.strokeRect(W - m - 120, H - m - 92, 84, 40); ctx.fillStyle = "#f5efdf";
-    ctx.fillRect(W - m - 36, H - m - 80, 8, 16); ctx.fillRect(W - m - 112, H - m - 84, 56, 24);
-    d.texture.needsUpdate = true;
-  }
-
-  async setFrame(src) {
-    this.dynamicActive = false;
-    if (!src) {
-      this.frameMesh.visible = false;
-      return true;
-    }
-    try {
-      let texture = this.frameTextures.get(src);
-      if (!texture) {
-        texture = await this.textureLoader.loadAsync(src);
-        texture.colorSpace = THREE.SRGBColorSpace;
-        texture.minFilter = THREE.LinearFilter;
-        texture.generateMipmaps = false;
-        this.frameTextures.set(src, texture);
-      }
-      this.frameMaterial.map = texture;
-      this.frameMaterial.needsUpdate = true;
-      const image = texture.image;
-      const w = image?.naturalWidth || image?.width || 1080;
-      const h = image?.naturalHeight || image?.height || 1920;
-      this.frameAspect = w / h;
-      this.frameMesh.visible = true;
-      this.#fitFrame();
-      return true;
-    } catch (error) {
-      console.warn("Moldura indisponível:", src, error);
-      this.frameMesh.visible = false;
-      return false;
-    }
-  }
-
-  // A moldura cobre a imagem inteira sem distorcer (corta um pouco das bordas se a proporção for diferente).
-  #fitFrame() {
-    const canvasAspect = this.width / this.height;
-    if (canvasAspect > this.frameAspect) this.frameMesh.scale.set(1, canvasAspect / this.frameAspect, 1);
-    else this.frameMesh.scale.set(this.frameAspect / canvasAspect, 1, 1);
-  }
-
   render(time = 0) {
     const r = this.renderer;
     this.videoMaterial.uniforms.uSeed.value = (time % 1000) * 0.001;
@@ -338,11 +233,6 @@ export class StageRenderer {
       r.clearDepth();
       r.render(this.face.scene, this.face.camera);
     }
-    if (this.dynamicActive && this.dynamicFrame) this.#drawCamcorder(Date.now());
-    if (this.frameMesh.visible) {
-      r.clearDepth();
-      r.render(this.frameScene, this.quadCamera);
-    }
   }
 
   toBlob(type = "image/jpeg", quality = 0.92) {
@@ -353,12 +243,8 @@ export class StageRenderer {
 
   dispose() {
     this.videoTexture?.dispose();
-    for (const texture of this.frameTextures.values()) texture.dispose();
-    this.frameTextures.clear();
-    this.dynamicFrame?.texture.dispose();
     this.face.dispose();
     this.videoMaterial.dispose();
-    this.frameMaterial.dispose();
     this.renderer.dispose();
     this.renderer.forceContextLoss?.();
   }

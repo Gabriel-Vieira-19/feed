@@ -1,6 +1,6 @@
 # Feed da festa
 
-Feed de fotos e boomerangs para uma festa de aniversário. Quem entra informa só o nome, registra pela câmera do app (com filtros, efeitos de rosto e molduras da festa), publica e curte as publicações dos outros. Cada pessoa só baixa os originais das próprias publicações.
+Feed de fotos e boomerangs para uma festa de aniversário. Quem entra informa só o nome, registra pela câmera do app (com filtros e efeitos de rosto da festa), publica e curte as publicações dos outros. Cada pessoa só baixa os originais das próprias publicações.
 
 ## Como funciona
 
@@ -22,9 +22,9 @@ Um único canvas WebGL desenha tudo, então a prévia ao vivo é idêntica à fo
 
 | Arquivo | Papel |
 | --- | --- |
-| `filtrosConfig.js` | **Único arquivo para editar** ao adicionar filtros, molduras e efeitos |
+| `filtrosConfig.js` | **Único arquivo para editar** ao adicionar filtros e efeitos |
 | `CameraSession.js` | `getUserMedia`, `playsInline`/`muted`/`autoplay`, câmera frontal (espelhada) e traseira |
-| `StageRenderer.js` | Shader de cor (temperatura, contraste, brilho, presets), camada Three.js e moldura |
+| `StageRenderer.js` | Shader de cor (temperatura, contraste, brilho, presets) e camada Three.js |
 | `FaceTracker.js` | MediaPipe Face Landmarker com `outputFacialTransformationMatrixes` |
 | `FaceScene.js` | Cena Three.js transparente, matriz 4x4 da cabeça num `THREE.Group` e malha invisível de oclusão |
 | `boomerang.js` | Captura de quadros, ida e volta, gravação em MP4/WebM |
@@ -38,9 +38,13 @@ Todos os efeitos (tatuagem, confete, órbita, gêmeo, bochechas, chamada de víd
 
 Fixos, sem ajuste pelo usuário (original, vintage, dourado, negativo, cinema, azul e ouro, neon, rosé, sépia, gelo, lomo, P&B, noir). Para criar outro, copie um item de `colorPresets`.
 
-### Molduras
+### Colagens
 
-PNG ou SVG em retrato (1080x1920) com o centro transparente em `public/frames/`, e um item novo em `frames`. As molduras atuais (coroa, cruz, selo, troféu, seleção, tricolor, vitral, brasão, em ouro com relevo) são geradas por `node scripts/gerar-molduras.mjs`. A "Filmadora" é desenhada no navegador, com data e hora em tempo real (`StageRenderer.js`).
+Aba **Colagens**: o usuário escolhe um modelo (`src/collage/layouts.js`), tira cada foto pela câmera do app (com filtros e efeitos ou sem nada) e publica a colagem pronta como uma foto comum. Não há caminho para fotos da galeria: o modo "pick" de `views/camera.js` só devolve o que sai da câmera de dentro do app. Para criar um modelo novo, adicione um item em `layouts` (tamanho final e lista de quadros).
+
+### Proteção contra prints
+
+O navegador não permite bloquear screenshot de verdade (isso só existe em app nativo ou vídeo com DRM). O app usa o que a web oferece: publicações de **outras pessoas** ficam pretas e só aparecem enquanto o dedo segura a foto; soltar, rolar, trocar de app ou apertar atalhos de captura volta ao preto (`views/stream.js`, `ui/shield.js`). Imagens não arrastam nem abrem o menu de salvar. As suas próprias publicações aparecem normalmente. Para desligar, defina `VITE_PROTECT_POSTS=0`.
 
 ### Recuperar publicações antigas
 

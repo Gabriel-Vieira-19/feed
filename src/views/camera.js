@@ -21,7 +21,11 @@ function chip({ id, label, group, thumb, swatch, pressed }) {
   return `<button class="chip" type="button" data-${group}="${id}" aria-pressed="${pressed}">${inner}<span>${escapeHtml(label)}</span></button>`;
 }
 
-export async function openCamera({ restore = null, onPublished = () => {} } = {}) {
+/*
+  Modo "pick" (usado pelas colagens): só foto, sem boomerang, sem publicar e sem galeria.
+  Ao confirmar, chama onPick({ blob, width, height }) e fecha. Só entra imagem tirada aqui dentro.
+*/
+export async function openCamera({ restore = null, onPublished = () => {}, pick = null } = {}) {
   const effects = getEnabledEffects();
 
   const root = document.createElement("div");
@@ -125,13 +129,12 @@ export async function openCamera({ restore = null, onPublished = () => {} } = {}
       <div class="panel-tabs" role="tablist" aria-label="Ajustes">
         <button class="panel-tab" role="tab" type="button" data-panel="filters" aria-selected="${panel === "filters"}">Filtros</button>
         <button class="panel-tab" role="tab" type="button" data-panel="effects" aria-selected="${panel === "effects"}">Efeitos</button>
-        <button class="panel-tab" role="tab" type="button" data-panel="frames" aria-selected="${panel === "frames"}">Molduras</button>
       </div>
       <div data-panel-body></div>
       <div class="capture-row">
         <div class="mode-switch" role="group" aria-label="Tipo de registro">
-          <button type="button" data-mode="photo" aria-pressed="${mode === "photo"}">Foto</button>
-          <button type="button" data-mode="boomerang" aria-pressed="${mode === "boomerang"}" ${studio?.supportsBoomerang === false ? "disabled title=\"Este navegador não grava boomerang\"" : ""}>Boomerang</button>
+          <button type="button" data-mode="photo" aria-pressed="${mode === "photo"}">${pick ? escapeHtml(pick.title || "Foto") : "Foto"}</button>
+          ${pick ? "" : `<button type="button" data-mode="boomerang" aria-pressed="${mode === "boomerang"}" ${studio?.supportsBoomerang === false ? "disabled title=\"Este navegador não grava boomerang\"" : ""}>Boomerang</button>`}
         </div>
         <button class="shutter" type="button" data-act="shoot" aria-label="${mode === "photo" ? "Tirar foto" : "Gravar boomerang"}"><span>${escapeHtml(shutterLabel())}</span></button>
         <span></span>
@@ -153,8 +156,6 @@ export async function openCamera({ restore = null, onPublished = () => {} } = {}
       body.innerHTML = `<div class="rail">${presets().map(p => chip({ id: p.id, label: p.label, group: "preset", swatch: p.swatch, pressed: (studio?.presetId || "original") === p.id })).join("")}</div>`;
     } else if (panel === "effects") {
       body.innerHTML = `<div class="rail">${effects.map(e => chip({ id: e.id, label: e.label, group: "effect", thumb: e.thumb, pressed: (studio?.effectId || "none") === e.id })).join("")}</div>`;
-    } else {
-      body.innerHTML = `<div class="rail">${filtrosConfig.frames.map(f => chip({ id: f.id, label: f.label, group: "frame", thumb: f.thumb || f.src, pressed: (studio?.frameId || "none") === f.id })).join("")}</div>`;
     }
   }
   const presets = () => filtrosConfig.colorPresets;
@@ -177,10 +178,6 @@ export async function openCamera({ restore = null, onPublished = () => {} } = {}
     } else if (target.dataset.preset) {
       studio?.setPreset(target.dataset.preset);
       target.parentElement.querySelectorAll("[data-preset]").forEach(el => el.setAttribute("aria-pressed", String(el === target)));
-    } else if (target.dataset.frame) {
-      const ok = await studio?.setFrame(target.dataset.frame);
-      if (ok === false) toast("Não foi possível carregar essa moldura.", "error");
-      renderPanelBody();
     } else if (target.dataset.effect) {
       await chooseEffect(target);
     } else if (target.dataset.act === "shoot") {
@@ -233,7 +230,7 @@ export async function openCamera({ restore = null, onPublished = () => {} } = {}
         capture = { blob: result.blob, mediaType: "boomerang", uploadGroupId: uuid(), durationMs: result.durationMs, width: result.width, height: result.height };
       }
       // Cópia de segurança em segundo plano: nunca pode travar a tela de revisão (o IndexedDB do iOS às vezes não responde).
-      try {
+      if (!pick) try {
         savePendingCapture(
           new File([capture.blob], capture.mediaType === "photo" ? "foto.jpg" : "boomerang", { type: capture.blob.type }),
           { mediaType: capture.mediaType, uploadGroupId: capture.uploadGroupId, durationMs: capture.durationMs, width: capture.width, height: capture.height },
@@ -283,7 +280,7 @@ export async function openCamera({ restore = null, onPublished = () => {} } = {}
         <p data-hint>Não feche esta tela. Se a internet cair, a próxima tentativa continua de onde parou.</p>
       </div>
       <div class="review-actions">
-        <button class="btn btn-primary btn-block" type="button" data-act="publish">Publicar na festa</button>
+        <button class="btn btn-primary btn-block" type="button" data-act="publish">${pick ? "Usar esta foto" : "Publicar na festa"}</button>
         <button class="btn btn-ghost btn-block" type="button" data-act="retake">${capture.mediaType === "boomerang" ? "Gravar outro" : "Tirar outra"}</button>
       </div>`;
     bottom.querySelector('[data-act="publish"]').addEventListener("click", publish);
@@ -293,7 +290,7 @@ export async function openCamera({ restore = null, onPublished = () => {} } = {}
   async function retake() {
     if (busy) return;
     capture = null;
-    await clearPendingCapture();
+    if (!pick) await clearPendingCapture();
     if (reviewUrl) URL.revokeObjectURL(reviewUrl);
     reviewUrl = null;
     stageEl.querySelectorAll("[data-review]").forEach(el => el.remove());
@@ -311,6 +308,12 @@ export async function openCamera({ restore = null, onPublished = () => {} } = {}
 
   async function publish() {
     if (busy || !capture) return;
+    if (pick) {
+      const result = { blob: capture.blob, width: capture.width, height: capture.height };
+      close();
+      pick.onPick(result);
+      return;
+    }
     if (!navigator.onLine) {
       toast("Você está sem internet. Tente de novo quando voltar.", "error");
       return;
@@ -397,6 +400,14 @@ export async function openCamera({ restore = null, onPublished = () => {} } = {}
      uma foto tirada com o app de câmera do celular, só que sem filtros e efeitos. */
   function renderCameraFallback(error) {
     flipButton.hidden = true;
+    if (pick) {
+      bottom.innerHTML = `
+        <div class="upload-info"><strong>${escapeHtml(error?.message || "A câmera não abriu.")}</strong>
+        <p>Nas colagens só valem fotos tiradas pela câmera do app. Libere a câmera no navegador e tente de novo.</p></div>
+        <div class="review-actions"><button class="btn btn-primary btn-block" type="button" data-act="retry">Tentar abrir a câmera de novo</button></div>`;
+      bottom.querySelector('[data-act="retry"]').addEventListener("click", () => startCamera());
+      return;
+    }
     bottom.innerHTML = `
       <div class="upload-info">
         <strong>${escapeHtml(error?.message || "A câmera não abriu.")}</strong>

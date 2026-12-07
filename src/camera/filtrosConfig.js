@@ -1,5 +1,5 @@
 /*
-  ÚNICO ARQUIVO PARA EDITAR ao mexer em filtros, molduras e efeitos.
+  ÚNICO ARQUIVO PARA EDITAR ao mexer em filtros e efeitos.
 
   ---------- ROSTO DO ANIVERSARIANTE ----------
   Todos os efeitos usam a imagem do aniversariante. Troque pela sua: salve um PNG do rosto recortado
@@ -17,11 +17,6 @@
   Opções (`options`): opacity, scale (tattoo), count (confetti/orbit), label e bar (call).
   Novos tipos: adicione um bloco em src/camera/FaceScene.js (setEffect + tick).
   `thumb` é o ícone da lista.
-
-  ---------- COMO ADICIONAR UMA MOLDURA ----------
-  Coloque um PNG/SVG 1080x1920 (retrato) com o centro transparente em public/frames/
-  e adicione um item em `frames`. A moldura é ajustada para cobrir a foto sem distorcer.
-  Os SVGs atuais são gerados por  node scripts/gerar-molduras.mjs  (ou edite à mão).
 */
 
 export const filtrosConfig = {
@@ -95,20 +90,6 @@ export const filtrosConfig = {
       params: { contrast: 1.28, saturation: 1.4, vignette: 0.75, grain: 0.05, temperature: 0.12 } },
     { id: "pb", label: "P&B", swatch: "linear-gradient(135deg, #f2f2f2, #222)", params: { saturation: 0, contrast: 1.18, grain: 0.05, vignette: 0.3 } },
     { id: "noir", label: "Noir", swatch: "linear-gradient(135deg, #fff, #000)", params: { saturation: 0, contrast: 1.5, brightness: -0.04, vignette: 0.6, grain: 0.08 } },
-  ],
-
-  frames: [
-    { id: "none", label: "Sem moldura", src: null },
-    { id: "realeza", label: "Realeza", src: "/frames/realeza.svg" },
-    { id: "cruz", label: "Cruz", src: "/frames/cruz.svg" },
-    { id: "selo", label: "Selo", src: "/frames/selo.svg" },
-    { id: "trofeu", label: "Troféu", src: "/frames/trofeu.svg" },
-    { id: "selecao", label: "Seleção", src: "/frames/selecao.svg" },
-    { id: "tricolor", label: "Tricolor", src: "/frames/tricolor.svg" },
-    { id: "vitral", label: "Vitral", src: "/frames/vitral.svg" },
-    { id: "brasao", label: "Brasão", src: "/frames/brasao.svg" },
-    // desenhada no navegador, com data e hora em tempo real
-    { id: "camcorder", label: "Filmadora", dynamic: "camcorder", thumb: "/frames/thumb-camcorder.svg", src: null },
   ],
 
   effects: [
