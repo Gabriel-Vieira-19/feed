@@ -103,8 +103,13 @@ export class Stream {
 
   async load(reset = false, silent = false) {
     if (reset && this.mode === "mine") this.loadDrafts();
-    if (this.loading) return;
+    if (this.loading) {
+      // Já tem uma busca em andamento: guarda o pedido e refaz quando ela terminar (não perde a atualização).
+      this.queued = { reset: reset || this.queued?.reset || false, silent: (silent && (this.queued?.silent ?? true)) };
+      return;
+    }
     this.loading = true;
+    const wasDone = this.done;
     if (reset) {
       this.offset = 0;
       this.done = false;
@@ -114,6 +119,12 @@ export class Stream {
       const userId = this.mode === "mine" ? this.getUserId() : null;
       const { photos, liked } = await fetchFeed({ offset: this.offset, userId, sort: this.sort, limit: config.feedPageSize });
       if (reset) {
+        // Atualização silenciosa sem novidade: não redesenha (sem piscar nem reiniciar vídeos) e mantém as páginas já abertas.
+        if (silent && this.loaded && this.#signature(photos) === this.#signature(this.photos.slice(0, photos.length))) {
+          this.offset = this.photos.length;
+          this.done = wasDone;
+          return;
+        }
         this.photos = photos;
         this.liked = liked;
       } else {
@@ -130,7 +141,16 @@ export class Stream {
       if (reset && !this.photos.length) this.#renderError();
     } finally {
       this.loading = false;
+      if (this.queued) {
+        const next = this.queued;
+        this.queued = null;
+        this.load(next.reset, next.silent);
+      }
     }
+  }
+
+  #signature(list) {
+    return list.map(item => `${item.id}:${item.likes_count || 0}`).join("|");
   }
 
   /** Rascunhos (só em Meus cliques): fotos e colagens guardadas neste aparelho, sem publicar. */

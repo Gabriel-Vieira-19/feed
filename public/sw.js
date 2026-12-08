@@ -2,6 +2,9 @@
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", event => event.waitUntil(self.clients.claim()));
 
+// Sem cache: só existe porque alguns navegadores exigem um "fetch" para oferecer a instalação do app.
+self.addEventListener("fetch", () => {});
+
 self.addEventListener("push", event => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch { data = { title: "Novidade na festa", body: event.data?.text() || "" }; }

@@ -221,7 +221,7 @@ export class StageRenderer {
       r.render(this.face.backScene, this.face.camera);
       r.setViewport(pip.x * this.width, pip.y * this.height, pip.w * this.width, pip.h * this.height);
       const u = this.videoMaterial.uniforms;
-      u.uRound.value = 0.03;
+      u.uRound.value = 0.09;
       u.uRectAspect.value = this.width / this.height;
       r.render(this.videoScene, this.quadCamera);
       u.uRound.value = 0;

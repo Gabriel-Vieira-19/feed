@@ -9,6 +9,8 @@ import { listenForPush, notify, refreshPush } from "./lib/notify.js";
 import { openProfile } from "./views/profile.js";
 import { openHelp } from "./views/help.js";
 import { runFirstTime, startTour } from "./ui/tour.js";
+import { offerInstallLater } from "./ui/install.js";
+import { watchForUpdates } from "./lib/updates.js";
 import { renderOnboarding } from "./views/onboarding.js";
 import { Stream } from "./views/stream.js";
 
@@ -38,7 +40,7 @@ function storeName(name) {
 /* ---------- aplicativo principal ---------- */
 function startApp(profile) {
   const { name, number } = splitEventTitle();
-  const state = { profile, tab: "feed", mine: null, newCount: 0 };
+  const state = { profile, tab: "feed", mine: null };
 
   app.innerHTML = `
     <div class="shell">
@@ -147,12 +149,15 @@ function startApp(profile) {
 
   /* ---------- tempo real ---------- */
   let reloadTimer = 0;
+  const cameraIsOpen = () => document.querySelector(".studio") !== null;
+  const refreshNow = () => {
+    if (document.hidden || cameraIsOpen()) return;
+    feed.load(true, true);
+    state.mine?.load(true, true);
+  };
   const reloadSoon = () => {
     window.clearTimeout(reloadTimer);
-    reloadTimer = window.setTimeout(() => {
-      feed.load(true, true);
-      state.mine?.load(true, true);
-    }, 700);
+    reloadTimer = window.setTimeout(refreshNow, 700);
   };
 
   subscribeToPhotoChanges(payload => {
@@ -160,14 +165,7 @@ function startApp(profile) {
     if (payload.eventType === "INSERT") {
       if (row?.user_id === state.profile.id || row?.published === false) return;
       notify("posts", "Nova publicação", `${row?.display_name || "Alguém"} publicou no feed`, `post-${row?.id}`);
-      state.newCount += 1;
-      banner.innerHTML = `<button class="banner btn-block" style="border:0;color:inherit;width:100%" type="button" data-new>${state.newCount === 1 ? "1 publicação nova" : `${state.newCount} publicações novas`}. Toque para ver.</button>`;
-      banner.querySelector("[data-new]").addEventListener("click", () => {
-        state.newCount = 0;
-        banner.innerHTML = "";
-        showTab("feed");
-        feed.load(true);
-      });
+      reloadSoon(); // aparece sozinho no feed, sem pedir toque
     } else if (payload.eventType === "DELETE" || row?.published === false) {
       reloadSoon();
     } else if (payload.eventType === "UPDATE" && row?.id) {
@@ -192,21 +190,25 @@ function startApp(profile) {
     });
   });
 
+  // O service worker também é o que deixa o navegador oferecer "adicionar à tela inicial".
+  navigator.serviceWorker?.register("/sw.js").catch(() => {});
   listenForPush();
   refreshPush(profile.id);
 
   // Primeira visita: pede a câmera e mostra o tutorial.
-  setTimeout(() => runFirstTime(), 900);
+  setTimeout(() => { runFirstTime(); offerInstallLater(); }, 900);
 
   // Baixa a câmera (Three.js etc.) em segundo plano para ela abrir rápido quando a pessoa tocar.
   const prefetch = () => import("./camera/CameraStudio.js").catch(() => {});
   if ("requestIdleCallback" in window) window.requestIdleCallback(prefetch, { timeout: 4000 });
   else setTimeout(prefetch, 2500);
 
-  // Ao voltar para a aba depois de um tempo, atualiza o feed sem piscar.
-  document.addEventListener("visibilitychange", () => {
-    if (!document.hidden && state.tab === "feed" && document.querySelector(".studio") === null) feed.load(true, true);
-  });
+  // Atualização automática: ao voltar para o app, a cada 20 s (caso o tempo real falhe) e quando a rede volta.
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshNow(); });
+  window.addEventListener("online", refreshNow);
+  window.setInterval(refreshNow, 20_000);
+  // Versão nova do app: recarrega sozinho quando a pessoa não está usando a câmera.
+  watchForUpdates({ busy: cameraIsOpen });
 }
 
 /* ---------- inicialização ---------- */

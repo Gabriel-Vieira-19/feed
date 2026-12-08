@@ -126,71 +126,69 @@ export function callBackground(image, aspect = 9 / 16) {
 }
 
 /**
- * Painel de controles da chamada, igual ao do WhatsApp: vídeo, microfone, mais opções e o botão
- * vermelho de encerrar. Tudo numa imagem do tamanho exato do quadro (transparente fora do painel).
- * Desenhado em unidades de uma tela de 360 px de largura (u = W / 360), ancorado embaixo.
+ * Controles da chamada (modelo do FaceTime): três botões redondos no rodapé, sem painel —
+ * virar câmera (branco), encerrar (vermelho) e silenciar (branco). Imagem do tamanho exato do quadro,
+ * transparente fora dos botões. Desenhada em unidades de uma tela de 415 px de largura (u = W / 415).
  */
 export function callOverlay(aspect) {
-  const H = 1280, W = Math.round(H * aspect), u = W / 360;
+  const H = 1280, W = Math.round(H * aspect), u = W / 415;
   const canvas = document.createElement("canvas");
   canvas.width = W; canvas.height = H;
   const ctx = canvas.getContext("2d");
-  const ph = 112 * u, top = H - ph;
+  const d = 72 * u, cy = H - 87 * u, cx = [W / 2 - 98 * u, W / 2, W / 2 + 98 * u];
 
-  // painel cinza-escuro com as pontas de cima arredondadas, indo até a borda de baixo
-  ctx.fillStyle = "rgba(31,32,35,.96)";
+  const disc = (x, color) => {
+    ctx.save(); ctx.shadowColor = "rgba(0,0,0,.25)"; ctx.shadowBlur = 14 * u; ctx.shadowOffsetY = 3 * u;
+    ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, cy, d / 2, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+  };
+  const line = (color, w) => { ctx.strokeStyle = color; ctx.lineWidth = w * u; ctx.lineCap = "round"; ctx.lineJoin = "round"; };
+  const dark = "#303034";
+
+  // 1) virar câmera: câmera fotográfica com duas setas girando
+  disc(cx[0], "rgba(255,255,255,.96)"); line(dark, 2.6);
+  const x0 = cx[0];
   ctx.beginPath();
-  const r = 20 * u;
-  ctx.moveTo(0, H); ctx.lineTo(0, top + r); ctx.arcTo(0, top, r, top, r);
-  ctx.lineTo(W - r, top); ctx.arcTo(W, top, W, top + r, r); ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
-  // alça do painel
-  ctx.fillStyle = "rgba(255,255,255,.3)"; roundRect(ctx, W / 2 - 14 * u, top + 7 * u, 28 * u, 3 * u, 1.5 * u); ctx.fill();
+  ctx.moveTo(x0 - 18 * u, cy - 9 * u); ctx.lineTo(x0 - 9 * u, cy - 9 * u); ctx.lineTo(x0 - 6.5 * u, cy - 14 * u);
+  ctx.lineTo(x0 + 6.5 * u, cy - 14 * u); ctx.lineTo(x0 + 9 * u, cy - 9 * u); ctx.lineTo(x0 + 18 * u, cy - 9 * u);
+  ctx.arcTo(x0 + 21 * u, cy - 9 * u, x0 + 21 * u, cy - 6 * u, 3 * u); ctx.lineTo(x0 + 21 * u, cy + 12 * u);
+  ctx.arcTo(x0 + 21 * u, cy + 15 * u, x0 + 18 * u, cy + 15 * u, 3 * u); ctx.lineTo(x0 - 18 * u, cy + 15 * u);
+  ctx.arcTo(x0 - 21 * u, cy + 15 * u, x0 - 21 * u, cy + 12 * u, 3 * u); ctx.lineTo(x0 - 21 * u, cy - 6 * u);
+  ctx.arcTo(x0 - 21 * u, cy - 9 * u, x0 - 18 * u, cy - 9 * u, 3 * u); ctx.closePath(); ctx.stroke();
+  line(dark, 2.2);
+  ctx.beginPath(); ctx.arc(x0, cy + 3 * u, 7.5 * u, Math.PI * 1.05, Math.PI * 1.85); ctx.stroke();
+  ctx.beginPath(); ctx.arc(x0, cy + 3 * u, 7.5 * u, Math.PI * 0.05, Math.PI * 0.85); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x0 + 7.3 * u, cy - 3.5 * u); ctx.lineTo(x0 + 7.3 * u, cy - 0.5 * u); ctx.lineTo(x0 + 4.5 * u, cy - 0.5 * u); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x0 - 7.3 * u, cy + 9.5 * u); ctx.lineTo(x0 - 7.3 * u, cy + 6.5 * u); ctx.lineTo(x0 - 4.5 * u, cy + 6.5 * u); ctx.stroke();
 
-  const d = 46 * u, pillW = 74 * u, gap = 14 * u, cy = top + 62 * u;
-  const total = 3 * d + pillW + 3 * gap;
-  let x = (W - total) / 2;
-  const centers = [];
-  for (let i = 0; i < 3; i++) { centers.push(x + d / 2); x += d + gap; }
-  const pillX = x;
-
-  const disc = (cx) => { ctx.fillStyle = "rgb(52,54,58)"; ctx.beginPath(); ctx.arc(cx, cy, d / 2, 0, Math.PI * 2); ctx.fill(); };
-  const line = (w) => { ctx.strokeStyle = "#fff"; ctx.lineWidth = w * u; ctx.lineCap = "round"; ctx.lineJoin = "round"; };
-
-  // 1) câmera de vídeo
-  disc(centers[0]); line(1.9);
-  const vx = centers[0];
-  roundRect(ctx, vx - 11 * u, cy - 7 * u, 14 * u, 14 * u, 3 * u); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(vx + 3 * u, cy - 2.5 * u); ctx.lineTo(vx + 10 * u, cy - 6 * u); ctx.lineTo(vx + 10 * u, cy + 6 * u); ctx.lineTo(vx + 3 * u, cy + 2.5 * u); ctx.stroke();
-  // 2) microfone
-  disc(centers[1]); line(1.9);
-  const mx = centers[1];
-  roundRect(ctx, mx - 3.8 * u, cy - 11 * u, 7.6 * u, 14 * u, 3.8 * u); ctx.stroke();
-  ctx.beginPath(); ctx.arc(mx, cy - 1 * u, 8.5 * u, 0.12 * Math.PI, 0.88 * Math.PI); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(mx, cy + 7.5 * u); ctx.lineTo(mx, cy + 11.5 * u); ctx.stroke();
-  // 3) mais opções (três pontos na horizontal)
-  disc(centers[2]); ctx.fillStyle = "#fff";
-  for (const dx of [-8, 0, 8]) { ctx.beginPath(); ctx.arc(centers[2] + dx * u, cy, 2 * u, 0, Math.PI * 2); ctx.fill(); }
-  // 4) encerrar: pílula vermelha com o fone desligando (ícone "call end" do Material Design, Apache-2.0)
-  ctx.fillStyle = "#e0372f"; roundRect(ctx, pillX, cy - d / 2, pillW, d, d / 2); ctx.fill();
+  // 2) encerrar: círculo vermelho com o fone desligando (ícone "call end" do Material Design, Apache-2.0)
+  disc(cx[1], "#ee3d33");
   ctx.save();
-  const s = 0.95 * u;
-  ctx.translate(pillX + pillW / 2 - 12 * s, cy - 12 * s);
-  ctx.scale(s, s);
+  const k = 1.55 * u;
+  ctx.translate(cx[1] - 12 * k, cy - 12 * k);
+  ctx.scale(k, k);
   ctx.fillStyle = "#fff";
   ctx.fill(new Path2D("M12 9c-1.6 0-3.15.25-4.6.72v3.1c0 .39-.23.74-.56.9-.98.49-1.87 1.12-2.66 1.85-.18.18-.43.28-.7.28-.28 0-.53-.11-.71-.29L.29 13.08a.956.956 0 0 1-.29-.7c0-.28.11-.53.29-.71C3.34 8.78 7.46 7 12 7s8.66 1.78 11.71 4.67c.18.18.29.43.29.71 0 .28-.11.53-.29.71l-2.48 2.48c-.18.18-.43.29-.71.29-.27 0-.52-.11-.7-.28a11.27 11.27 0 0 0-2.67-1.85.996.996 0 0 1-.56-.9v-3.1C15.15 9.25 13.6 9 12 9z"));
   ctx.restore();
+
+  // 3) silenciar: microfone riscado
+  disc(cx[2], "rgba(255,255,255,.96)"); line(dark, 2.6);
+  const mx = cx[2];
+  roundRect(ctx, mx - 5.5 * u, cy - 17 * u, 11 * u, 20 * u, 5.5 * u); ctx.stroke();
+  ctx.beginPath(); ctx.arc(mx, cy - 3 * u, 11.5 * u, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(mx, cy + 8.5 * u); ctx.lineTo(mx, cy + 14 * u); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(mx - 15 * u, cy - 18 * u); ctx.lineTo(mx + 15 * u, cy + 16 * u); ctx.stroke();
   return canvasTexture(canvas);
 }
 
 /**
  * Medidas da chamada (unidades da cena: altura = 1, largura = aspecto), tiradas do modelo:
- * janelinha no canto de cima à direita (29% da largura, mesma proporção da tela).
+ * janelinha pequena no canto de cima à esquerda, com cantos bem arredondados.
  */
 export function callMetrics(aspect) {
-  const pipW = aspect * 0.292;
-  const pipH = 0.294;
-  const pipX = aspect * 0.606;
-  const pipY = 1 - 0.019 - pipH;
+  const pipW = aspect * 0.255;
+  const pipH = 0.249;
+  const pipX = aspect * 0.024;
+  const pipY = 1 - 0.078 - pipH;
   return { pipW, pipH, pipX, pipY };
 }
 
@@ -200,7 +198,7 @@ export function pipFrame(aspect, radius, size = 512) {
   const canvas = document.createElement("canvas");
   canvas.width = w; canvas.height = h;
   const ctx = canvas.getContext("2d");
-  stroke(ctx, "rgba(255,255,255,.3)", 3);
+  stroke(ctx, "rgba(255,255,255,.22)", 2);
   roundRect(ctx, 2, 2, w - 4, h - 4, radius * h);
   ctx.stroke();
   return canvasTexture(canvas);
