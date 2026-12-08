@@ -28,10 +28,10 @@ export const filtrosConfig = {
   },
 
   boomerang: {
-    fps: 20,
-    frames: 44, // ~2,2 s capturados; o vídeo final vai e volta (~4,3 s) antes de repetir
+    fps: 18,
+    frames: 60, // ~3,3 s capturados; o vídeo final vai e volta (~6,5 s) antes de repetir
     maxLongSide: 960, // tamanho do vídeo (leve, para caber na prévia de 2 MB)
-    videoBitsPerSecond: 1_800_000,
+    videoBitsPerSecond: 1_400_000,
     // Safari grava MP4. O Chrome recente também grava MP4; WebM é só o último recurso.
     mimeTypes: [
       "video/mp4;codecs=avc1.42E01E",

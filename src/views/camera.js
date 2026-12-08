@@ -228,12 +228,14 @@ export async function openCamera({ restore = null, onPublished = () => {}, onSav
         const shot = await studio.capturePhoto();
         capture = { blob: shot.blob, mediaType: "photo", uploadGroupId: uuid(), width: shot.width, height: shot.height };
       } else {
-        showNote("Mexa!");
+        showNote("Mexa! Gravando…");
         recBar.style.width = "0";
+        // A barra enche junto com a gravação (a parte que será repetida). Depois, só monta o vai-e-volta.
         const result = await studio.recordBoomerang(progress => {
-          const total = progress.phase === "capture" ? progress.value * 0.5 : 0.5 + progress.value * 0.5;
-          recBar.style.width = `${Math.round(total * 100)}%`;
+          if (progress.phase === "capture") recBar.style.width = `${Math.round(progress.value * 100)}%`;
+          else { showNote("Montando o boomerang…"); recBar.classList.add("is-busy"); }
         });
+        recBar.classList.remove("is-busy");
         capture = { blob: result.blob, mediaType: "boomerang", uploadGroupId: uuid(), durationMs: result.durationMs, width: result.width, height: result.height };
       }
       // Cópia de segurança em segundo plano: nunca pode travar a tela de revisão (o IndexedDB do iOS às vezes não responde).
@@ -289,7 +291,7 @@ export async function openCamera({ restore = null, onPublished = () => {}, onSav
       </div>
       <div class="review-actions">
         <button class="btn btn-primary btn-block" type="button" data-act="publish">${pick ? "Usar esta foto" : "Publicar na festa"}</button>
-        ${pick || capture.mediaType === "boomerang" ? "" : `<button class="btn btn-ghost btn-block" type="button" data-act="draft">Salvar em Meus cliques (sem publicar)</button>`}
+        ${pick ? "" : `<button class="btn btn-ghost btn-block" type="button" data-act="draft">Salvar em Meus cliques (sem publicar)</button>`}
         <button class="btn btn-ghost btn-block" type="button" data-act="retake">${capture.mediaType === "boomerang" ? "Gravar outro" : "Tirar outra"}</button>
       </div>`;
     bottom.querySelector('[data-act="draft"]')?.addEventListener("click", saveForLater);
@@ -318,10 +320,10 @@ export async function openCamera({ restore = null, onPublished = () => {}, onSav
 
   async function saveForLater() {
     if (busy || !capture) return;
-    const draft = await saveDraft(capture.blob, { kind: "foto", width: capture.width, height: capture.height });
+    const draft = await saveDraft(capture.blob, { kind: capture.mediaType === "boomerang" ? "boomerang" : "foto", width: capture.width, height: capture.height, durationMs: capture.durationMs });
     if (!draft) return toast("Não foi possível guardar neste aparelho. Publique agora ou tire outra.", "error", 5000);
     await clearPendingCapture();
-    toast("Guardada em Meus cliques. Publique quando quiser.");
+    toast(capture.mediaType === "boomerang" ? "Boomerang guardado em Meus cliques. Publique quando quiser." : "Guardada em Meus cliques. Publique quando quiser.");
     close();
     onSaved(draft);
   }

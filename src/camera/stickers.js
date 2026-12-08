@@ -32,11 +32,27 @@ function canvasTexture(canvas) {
   return texture;
 }
 
-function drawCover(ctx, image, x, y, w, h) {
+function drawCover(ctx, image, x, y, w, h, focusY = 0.5) {
   const scale = Math.max(w / image.width, h / image.height);
   const dw = image.width * scale;
   const dh = image.height * scale;
-  ctx.drawImage(image, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+  ctx.drawImage(image, x + (w - dw) / 2, y + (h - dh) * focusY, dw, dh);
+}
+
+/** Cor média das partes visíveis da imagem (ignora o transparente). */
+function averageColor(image) {
+  const size = 24;
+  const c = document.createElement("canvas");
+  c.width = size; c.height = size;
+  const g = c.getContext("2d", { willReadFrequently: true });
+  g.drawImage(image, 0, 0, size, size);
+  const { data } = g.getImageData(0, 0, size, size);
+  let r = 0, gr = 0, b = 0, n = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] < 128) continue;
+    r += data[i]; gr += data[i + 1]; b += data[i + 2]; n += 1;
+  }
+  return n ? [r / n, gr / n, b / n] : [22, 56, 95];
 }
 
 /** Adesivo redondo. border: borda branca/dourada; soft: borda esfumada (efeito "tatuagem"). */
@@ -97,13 +113,14 @@ export function callBackground(image, w = 720, h = 1280) {
   const canvas = document.createElement("canvas");
   canvas.width = w; canvas.height = h;
   const ctx = canvas.getContext("2d");
-  const g = ctx.createLinearGradient(0, 0, w, h);
-  g.addColorStop(0, "#16385f"); g.addColorStop(1, "#071a33");
-  ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
-  // se a imagem for quadrada/recortada, aparece grande e centralizada; se for uma foto, cobre a tela
-  const wide = image.width / image.height;
-  if (wide > 0.7) drawCover(ctx, image, 0, 0, w, h);
-  else { const s = Math.min(w / image.width, h / image.height); ctx.drawImage(image, (w - image.width * s) / 2, (h - image.height * s) / 2, image.width * s, image.height * s); }
+  // Base na cor da própria foto: se algum canto for transparente, não aparece faixa de outra cor.
+  const [r, g, b] = averageColor(image).map(Math.round);
+  const grad = ctx.createLinearGradient(0, 0, 0, h);
+  grad.addColorStop(0, `rgb(${r},${g},${b})`);
+  grad.addColorStop(1, `rgb(${Math.round(r * 0.55)},${Math.round(g * 0.55)},${Math.round(b * 0.55)})`);
+  ctx.fillStyle = grad; ctx.fillRect(0, 0, w, h);
+  // A foto sempre cobre a tela inteira (como a imagem do outro lado numa chamada), com o rosto mais para cima.
+  drawCover(ctx, image, 0, 0, w, h, 0.3);
   return canvasTexture(canvas);
 }
 

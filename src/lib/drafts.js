@@ -40,10 +40,10 @@ async function run(mode, fn) {
 
 const newId = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`);
 
-/** kind: "foto" | "colagem". Devolve o rascunho salvo ou null se o aparelho não deixou. */
-export async function saveDraft(blob, { kind = "foto", width = null, height = null } = {}) {
+/** kind: "foto" | "colagem" | "boomerang". Devolve o rascunho salvo ou null se o aparelho não deixou. */
+export async function saveDraft(blob, { kind = "foto", width = null, height = null, durationMs = null } = {}) {
   try {
-    const draft = { id: newId(), blob, kind, width, height, createdAt: Date.now() };
+    const draft = { id: newId(), blob, kind, width, height, durationMs, createdAt: Date.now() };
     await run("readwrite", store => store.put(draft));
     pruneDrafts().catch(() => {});
     return draft;
