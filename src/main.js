@@ -5,7 +5,7 @@ import { loadPendingCapture, requestPersistentStorage } from "./lib/pending-uplo
 import { escapeHtml, normalizeName } from "./lib/utils.js";
 import { icons } from "./ui/icons.js";
 import { toast } from "./ui/toast.js";
-import { notify } from "./lib/notify.js";
+import { listenForPush, notify, refreshPush } from "./lib/notify.js";
 import { openProfile } from "./views/profile.js";
 import { openHelp } from "./views/help.js";
 import { runFirstTime, startTour } from "./ui/tour.js";
@@ -159,7 +159,7 @@ function startApp(profile) {
     const row = payload.new;
     if (payload.eventType === "INSERT") {
       if (row?.user_id === state.profile.id || row?.published === false) return;
-      notify("posts", "Nova publicação", `${row?.display_name || "Alguém"} publicou no feed`);
+      notify("posts", "Nova publicação", `${row?.display_name || "Alguém"} publicou no feed`, `post-${row?.id}`);
       state.newCount += 1;
       banner.innerHTML = `<button class="banner btn-block" style="border:0;color:inherit;width:100%" type="button" data-new>${state.newCount === 1 ? "1 publicação nova" : `${state.newCount} publicações novas`}. Toque para ver.</button>`;
       banner.querySelector("[data-new]").addEventListener("click", () => {
@@ -175,7 +175,7 @@ function startApp(profile) {
       const before = known ? Number(known.likes_count || 0) : null;
       const now = Number(row.likes_count || 0);
       if (row.user_id === state.profile.id && before !== null && now > before) {
-        notify("likes", "Nova curtida", now === 1 ? "Sua publicação recebeu 1 curtida" : `Sua publicação já tem ${now} curtidas`);
+        notify("likes", "Nova curtida", now === 1 ? "Sua publicação recebeu 1 curtida" : `Sua publicação já tem ${now} curtidas`, `like-${row.id}`);
       }
       feed.syncLikes(row.id, Number(row.likes_count || 0));
       state.mine?.syncLikes(row.id, Number(row.likes_count || 0));
@@ -191,6 +191,9 @@ function startApp(profile) {
       launchCamera(pending);
     });
   });
+
+  listenForPush();
+  refreshPush(profile.id);
 
   // Primeira visita: pede a câmera e mostra o tutorial.
   setTimeout(() => runFirstTime(), 900);

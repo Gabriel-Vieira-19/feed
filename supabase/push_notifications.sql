@@ -1,0 +1,8 @@
+-- Notificações push (já aplicado no projeto). Guarde as chaves em private.push_config; elas NÃO ficam no repositório.
+-- Chaves usadas: vapid_public, vapid_private, push_secret, function_url (URL da função push-notify).
+-- Resumo do que a migração cria:
+--   * extensão pg_net, schema private (sem acesso para anon/authenticated)
+--   * public.push_subscriptions (RLS: cada pessoa só mexe nas próprias inscrições)
+--   * private.push_like_log: uma notificação de curtida por pessoa e por publicação
+--   * gatilho photos_push_published (nova publicação) e likes_push_added (nova curtida), que chamam a função push-notify
+-- O código completo está no histórico de migrações do Supabase (push_notifications).

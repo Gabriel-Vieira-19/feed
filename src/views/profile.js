@@ -1,6 +1,7 @@
 import { config } from "../config.js";
 import { fetchMyStats, saveProfile } from "../lib/supabase.js";
-import { getPrefs, setPref, systemPermission, systemSupported } from "../lib/notify.js";
+import { getPrefs, isPushActive, setPref, systemPermission } from "../lib/notify.js";
+import { isIos, isStandalone, pushSupported } from "../lib/push.js";
 import { escapeHtml, normalizeName } from "../lib/utils.js";
 import { icons } from "../ui/icons.js";
 import { toast } from "../ui/toast.js";
@@ -82,17 +83,24 @@ export function openProfile({ profile, onNameChanged = () => {} }) {
   });
 
   const note = root.querySelector("[data-notify-note]");
-  function updateNote() {
+  function updateNote(result = null) {
     const anyOn = getPrefs().likes || getPrefs().posts;
-    if (!systemSupported()) note.textContent = "Este navegador só mostra os avisos dentro do app, enquanto ele está aberto.";
-    else if (systemPermission() === "denied") note.textContent = "As notificações do sistema estão bloqueadas neste navegador. Os avisos aparecem dentro do app, enquanto ele está aberto.";
-    else note.textContent = anyOn
-      ? "Os avisos chegam com o app aberto ou em segundo plano. Com o app fechado, não chega nada."
-      : "Ative para ser avisado enquanto o app estiver aberto ou em segundo plano.";
+    if (isIos() && !isStandalone()) note.textContent = "No iPhone, os avisos só funcionam depois de adicionar o app à tela inicial: toque em Compartilhar no Safari e depois em Adicionar à Tela de Início. Abra o app por lá e ligue os avisos de novo.";
+    else if (!pushSupported()) note.textContent = "Este navegador não recebe avisos com o app fechado. Você ainda vê os avisos na tela enquanto o app estiver aberto.";
+    else if (systemPermission() === "denied") note.textContent = "As notificações estão bloqueadas neste navegador. Libere nas configurações do site (cadeado ao lado do endereço) e ligue de novo.";
+    else if (result && !result.active && result.reason === "server") note.textContent = "Não foi possível ativar os avisos agora. Tente de novo em instantes.";
+    else if (anyOn && isPushActive()) note.textContent = "Ativado. Os avisos chegam mesmo com o app fechado. Você recebe um aviso de curtida por pessoa em cada publicação.";
+    else note.textContent = "Ative para receber avisos mesmo com o app fechado.";
   }
   updateNote();
-  root.querySelector("#n-likes").addEventListener("change", async event => { await setPref("likes", event.target.checked); updateNote(); });
-  root.querySelector("#n-posts").addEventListener("change", async event => { await setPref("posts", event.target.checked); updateNote(); });
+  const toggle = kind => async event => {
+    event.target.disabled = true;
+    const { result } = await setPref(kind, event.target.checked, profile.id);
+    event.target.disabled = false;
+    updateNote(result);
+  };
+  root.querySelector("#n-likes").addEventListener("change", toggle("likes"));
+  root.querySelector("#n-posts").addEventListener("change", toggle("posts"));
 
   root.querySelector("[data-form]").addEventListener("submit", async event => {
     event.preventDefault();

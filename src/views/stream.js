@@ -177,11 +177,7 @@ export class Stream {
       return this.loadDrafts();
     }
     if (act === "download") {
-      const file = new File([draft.blob], `${draft.kind}-${draft.id.slice(0, 6)}.jpg`, { type: draft.blob.type || "image/jpeg" });
-      if (navigator.canShare?.({ files: [file] })) {
-        try { await navigator.share({ files: [file] }); return; } catch (error) { if (error?.name === "AbortError") return; }
-      }
-      return downloadBlob(draft.blob, file.name);
+      return downloadBlob(draft.blob, `${draft.kind}-${draft.id.slice(0, 6)}.jpg`);
     }
     if (!navigator.onLine) return toast("Você está sem internet. Tente de novo quando voltar.", "error");
     row.querySelectorAll("button").forEach(item => { item.disabled = true; });
@@ -312,16 +308,6 @@ export class Stream {
       const { blob, filename } = await downloadOriginal(photo, ratio => {
         button.textContent = `${Math.round(ratio * 100)}%`;
       });
-      const file = new File([blob], filename, { type: blob.type });
-      // No celular, a folha de compartilhar permite "Salvar imagem/vídeo" direto na galeria.
-      if (navigator.canShare?.({ files: [file] })) {
-        try {
-          await navigator.share({ files: [file] });
-          return;
-        } catch (error) {
-          if (error?.name === "AbortError") return;
-        }
-      }
       downloadBlob(blob, filename);
     } catch (error) {
       toast(error.message || "Não foi possível baixar o original.", "error", 5000);
