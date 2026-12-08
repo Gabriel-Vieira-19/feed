@@ -109,7 +109,8 @@ function roundRect(ctx, x, y, w, h, r) {
 function stroke(ctx, color, width) { ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = "round"; ctx.lineJoin = "round"; }
 
 /** Fundo da chamada: o aniversariante ocupa a tela toda, como quem está do outro lado. */
-export function callBackground(image, w = 720, h = 1280) {
+export function callBackground(image, aspect = 9 / 16) {
+  const h = 1280, w = Math.round(h * aspect);
   const canvas = document.createElement("canvas");
   canvas.width = w; canvas.height = h;
   const ctx = canvas.getContext("2d");
@@ -121,6 +122,8 @@ export function callBackground(image, w = 720, h = 1280) {
   ctx.fillStyle = grad; ctx.fillRect(0, 0, w, h);
   // A foto sempre cobre a tela inteira (como a imagem do outro lado numa chamada), com o rosto mais para cima.
   drawCover(ctx, image, 0, 0, w, h, 0.3);
+  // levíssimo escurecimento uniforme, como numa chamada de verdade
+  ctx.fillStyle = "rgba(0,0,0,.12)"; ctx.fillRect(0, 0, w, h);
   return canvasTexture(canvas);
 }
 
@@ -187,6 +190,36 @@ export function callControls() {
   ctx.fill(new Path2D("M12 9c-1.6 0-3.15.25-4.6.72v3.1c0 .39-.23.74-.56.9-.98.49-1.87 1.12-2.66 1.85-.18.18-.43.28-.7.28-.28 0-.53-.11-.71-.29L.29 13.08a.956.956 0 0 1-.29-.7c0-.28.11-.53.29-.71C3.34 8.78 7.46 7 12 7s8.66 1.78 11.71 4.67c.18.18.29.43.29.71 0 .28-.11.53-.29.71l-2.48 2.48c-.18.18-.43.29-.71.29-.27 0-.52-.11-.7-.28a11.27 11.27 0 0 0-2.67-1.85.996.996 0 0 1-.56-.9v-3.1C15.15 9.25 13.6 9 12 9z"));
   ctx.restore();
   return canvasTexture(canvas);
+}
+
+/**
+ * Tela inteira da chamada em UMA só imagem, do tamanho exato do quadro (sem frestas nas bordas):
+ * degradês, barra de cima (voltar, nome, tempo, adicionar pessoa) e barra de baixo com os controles.
+ */
+export function callOverlay(aspect, name = "Pedro", time = "00:18") {
+  const H = 1280, W = Math.round(H * aspect), k = W / 1024;
+  const canvas = document.createElement("canvas");
+  canvas.width = W; canvas.height = H;
+  const ctx = canvas.getContext("2d");
+  const top = callTop(name, time), bar = callControls();
+  // o degradê do topo começa na borda de cima (y = 0), sem sobrar faixa
+  const g = ctx.createLinearGradient(0, 0, 0, 260 * k);
+  g.addColorStop(0, "rgba(0,0,0,.3)"); g.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, 260 * k);
+  ctx.drawImage(top.image, 0, 0, W, 230 * k);
+  ctx.drawImage(bar.image, 0, H - 300 * k, W, 300 * k);
+  top.dispose(); bar.dispose();
+  return canvasTexture(canvas);
+}
+
+/** Medidas da chamada (unidades da cena: altura = 1, largura = aspecto). */
+export function callMetrics(aspect) {
+  const barH = aspect * (300 / 1024);
+  const pipW = aspect * 0.3;
+  const pipH = pipW / aspect;
+  const pipX = aspect - pipW - aspect * 0.04;
+  const pipY = barH + 0.025;
+  return { barH, pipW, pipH, pipX, pipY };
 }
 
 /** Contorno arredondado da janelinha com a câmera de quem está gravando. */

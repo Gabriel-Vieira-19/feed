@@ -93,6 +93,15 @@ export async function openCamera({ restore = null, onPublished = () => {}, onSav
     resizeObserver = new ResizeObserver(() => layoutStage());
     resizeObserver.observe(wrap);
   }
+  // A câmera fica entre o topo e os controles: nada de botão ou lista por cima da imagem e dos efeitos.
+  const topEl = root.querySelector(".studio-top");
+  const syncInsets = () => {
+    root.style.setProperty("--top-h", `${topEl.offsetHeight}px`);
+    root.style.setProperty("--bottom-h", `${bottom.offsetHeight}px`);
+    layoutStage();
+  };
+  if (resizeObserver) { resizeObserver.observe(topEl); resizeObserver.observe(bottom); }
+  syncInsets();
   window.visualViewport?.addEventListener("resize", onResize);
   window.addEventListener("resize", onResize);
   window.addEventListener("orientationchange", onResize);

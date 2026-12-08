@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { callBackground, callControls, callTop, circleSticker, featherFace, loadFirstImage, pipFrame } from "./stickers.js";
+import { callBackground, callMetrics, callOverlay, circleSticker, featherFace, loadFirstImage, pipFrame } from "./stickers.js";
 
 /*
   Efeitos feitos com o rosto do aniversariante.
@@ -146,15 +146,13 @@ export class FaceScene {
       this.textures.push(texture);
       this.#sprite(texture, { opacity: o.opacity ?? 0.72, order: 2 });
     } else if (effect.kind === "call") {
-      const bg = callBackground(image);
-      const top = callTop(o.label || "Pedro", o.time || "00:18");
-      const controls = callControls();
-      const frame = pipFrame(this.aspect, 0.09);
-      this.textures.push(bg, top, controls, frame);
-      this.#sprite(bg, { order: 0, back: true }).data = { role: "bg" };
-      this.#sprite(top, { order: 2 }).data = { role: "top" };
-      this.#sprite(controls, { order: 2 }).data = { role: "controls" };
-      this.#sprite(frame, { order: 3 }).data = { role: "pip" };
+      // Tudo é refeito em #layoutStatic para o tamanho exato do quadro: fundo, camada de interface e janelinha.
+      this.callImage = image;
+      this.callOptions = { label: o.label || "Pedro", time: o.time || "00:18" };
+      this.callAspect = 0;
+      this.#sprite(null, { order: 0, back: true }).data = { role: "bg" };
+      this.#sprite(null, { order: 2 }).data = { role: "overlay" };
+      this.#sprite(null, { order: 3 }).data = { role: "pip" };
     }
     this.#layoutStatic();
     return true;
@@ -163,19 +161,32 @@ export class FaceScene {
   #layoutStatic() {
     if (this.effect?.kind !== "call") return;
     const A = this.aspect;
-    const barH = A * (300 / 1024);
-    const topH = A * (230 / 1024);
-    const pipW = A * 0.3;
-    const pipH = pipW / A; // mesma proporção da imagem: a câmera aparece inteira, sem esticar
-    const pipX = A - pipW - A * 0.04;
-    const pipY = barH + 0.025;
+    const { pipW, pipH, pipX, pipY } = callMetrics(A);
     this.pip = { x: pipX / A, y: pipY, w: pipW / A, h: pipH };
+
+    // Refaz as texturas só quando o formato do quadro muda (normalmente uma vez).
+    if (this.callAspect !== A) {
+      this.callAspect = A;
+      const fresh = {
+        bg: callBackground(this.callImage, A),
+        overlay: callOverlay(A, this.callOptions.label, this.callOptions.time),
+        pip: pipFrame(A, 0.09),
+      };
+      for (const sprite of this.sprites) {
+        const texture = fresh[sprite.data.role];
+        if (!texture) continue;
+        const old = sprite.mesh.material.map;
+        sprite.mesh.material.map = texture;
+        sprite.mesh.material.needsUpdate = true;
+        if (old) { this.textures = this.textures.filter(item => item !== old); old.dispose(); }
+        this.textures.push(texture);
+      }
+    }
+
     for (const sprite of this.sprites) {
       const { mesh, data } = sprite;
       mesh.visible = true;
-      if (data.role === "bg") { mesh.scale.set(A * 1.04, 1.04, 1); mesh.position.set(A / 2, 0.5, 0); }
-      else if (data.role === "top") { mesh.scale.set(A, topH, 1); mesh.position.set(A / 2, 1 - topH / 2 - 0.012, 0); }
-      else if (data.role === "controls") { mesh.scale.set(A * 1.04, barH + 0.02, 1); mesh.position.set(A / 2, (barH - 0.02) / 2, 0); }
+      if (data.role === "bg" || data.role === "overlay") { mesh.scale.set(A * 1.01, 1.01, 1); mesh.position.set(A / 2, 0.5, 0); }
       else if (data.role === "pip") { mesh.scale.set(pipW, pipH, 1); mesh.position.set(pipX + pipW / 2, pipY + pipH / 2, 0); }
     }
   }

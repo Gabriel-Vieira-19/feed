@@ -110,7 +110,8 @@
 .sort select { min-height: 2.5rem; padding: 0 .75rem; border-radius: 12px; border: 2px solid rgba(245,239,223,.2); background: var(--color-palco); }
 
 .stream { display: grid; gap: 1rem; padding: .5rem .9rem 1rem; max-width: 24rem; margin: 0 auto; }
-.stream.is-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem; padding-inline: .5rem; max-width: 40rem; }
+.stream.is-grid { display: block; column-count: 3; column-gap: .4rem; padding-inline: .5rem; max-width: 40rem; }
+.stream.is-grid .print { break-inside: avoid; margin-bottom: .4rem; }
 .layout-switch { display: inline-flex; padding: .2rem; border-radius: 999px; background: rgba(245,239,223,.1); }
 .layout-switch button { width: 2.4rem; height: 2.2rem; border: 0; border-radius: 999px; background: transparent; color: var(--color-neblina); display: grid; place-items: center; }
 .layout-switch button[aria-pressed="true"] { background: var(--color-balada); color: var(--color-noite); }
@@ -119,7 +120,8 @@
 /* cada publicação é uma imagem de ponta a ponta com informações em vidro por cima */
 .print { position: relative; border-radius: 22px; overflow: hidden; background: var(--color-palco); box-shadow: 0 14px 34px rgba(0,0,0,.35), inset 0 0 0 1px rgba(216,179,106,.25); isolation: isolate; }
 .print-media { position: relative; overflow: hidden; background: var(--color-palco); }
-.print-media img, .print-media video { display: block; width: 100%; height: 100%; object-fit: cover; }
+.print-media img, .print-media video { display: block; width: 100%; height: 100%; object-fit: contain; }
+.print-media.free img, .print-media.free video { height: auto; min-height: 8rem; }
 .print::after { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(180deg, rgba(7,26,51,.55) 0%, rgba(7,26,51,0) 24%, rgba(7,26,51,0) 70%, rgba(7,26,51,.6) 100%); }
 .print-badge { position: absolute; left: .8rem; bottom: .8rem; z-index: 2; display: grid; place-items: center; width: 2.1rem; height: 2.1rem; border-radius: 50%; color: var(--color-flash); background: rgba(7,26,51,.45); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
 .print-caption { position: absolute; left: .7rem; right: .7rem; top: .7rem; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: .6rem; pointer-events: none; }
@@ -186,15 +188,15 @@
 /* ---------- estúdio da câmera ---------- */
 .studio { position: fixed; inset: 0; height: 100vh; height: 100dvh; z-index: 60; overflow: hidden; background: #000; color: var(--color-flash); }
 .glass { -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4); background: rgba(7,26,51,.38) !important; box-shadow: inset 0 0 0 1px rgba(245,239,223,.18); }
-.studio-top { position: absolute; left: 0; right: 0; top: 0; z-index: 4; display: flex; align-items: center; justify-content: space-between; padding: calc(.75rem + env(safe-area-inset-top)) 1rem .5rem; pointer-events: none; }
+.studio-top { position: absolute; left: 0; right: 0; top: 0; z-index: 4; display: flex; align-items: center; justify-content: space-between; padding: calc(.5rem + env(safe-area-inset-top)) 1rem .4rem; background: #000; }
 .studio-top > * { pointer-events: auto; }
 .round-btn { display: grid; place-items: center; width: 2.9rem; height: 2.9rem; border: 0; border-radius: 50%; background: rgba(245,239,223,.14); color: var(--color-flash); }
 .round-btn svg { width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
-.stage-wrap { position: absolute; inset: 0; overflow: hidden; }
+.stage-wrap { position: absolute; left: 0; right: 0; top: var(--top-h, 0px); bottom: var(--bottom-h, 0px); overflow: hidden; }
 .stage { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: 100%; max-height: 100%; background: #000; overflow: hidden; }
 .stage canvas, .stage video, .stage img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .stage video.is-source { opacity: 0; pointer-events: none; }
-.studio-rail { position: absolute; right: .75rem; top: 50%; transform: translateY(-60%); z-index: 4; display: grid; gap: 1rem; }
+.studio-rail { position: absolute; right: .6rem; top: 50%; transform: translateY(-60%); z-index: 4; display: grid; gap: 1rem; }
 .rail-btn { display: grid; justify-items: center; gap: .2rem; border: 0; background: transparent; color: var(--color-flash); font-size: .7rem; font-weight: 600; text-shadow: 0 1px 6px rgba(0,0,0,.6); padding: 0; }
 .rail-btn > span { display: grid; place-items: center; width: 2.9rem; height: 2.9rem; border-radius: 50%; }
 .rail-btn svg { width: 1.45rem; height: 1.45rem; fill: none; stroke: currentColor; stroke-width: 1.8; }
@@ -203,7 +205,7 @@
 .countdown { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; font-family: var(--font-display); font-weight: 900; font-size: 9rem; color: var(--color-flash); text-shadow: 0 0 30px rgba(0,0,0,.5); }
 .rec-bar { position: absolute; left: 0; bottom: 0; height: 5px; background: var(--color-balada); width: 0; }
 
-.studio-bottom { position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; display: grid; grid-template-columns: minmax(0, 1fr); gap: .6rem; padding: 2.5rem 0 calc(.6rem + env(safe-area-inset-bottom)); background: linear-gradient(180deg, rgba(0,0,0,0), rgba(0,0,0,.55) 55%); }
+.studio-bottom { position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; padding: .5rem 0 calc(.5rem + env(safe-area-inset-bottom)); background: #000; }
 .rail { display: flex; gap: .6rem; padding: .25rem 1rem; overflow-x: auto; overflow-y: hidden; min-width: 0; max-width: 100%; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; touch-action: pan-x; scrollbar-width: none; scroll-snap-type: x proximity; }
 .rail::-webkit-scrollbar { display: none; }
 .chip { flex: 0 0 auto; display: grid; justify-items: center; gap: .3rem; width: 4.4rem; padding: 0; border: 0; background: transparent; color: rgba(245,239,223,.85); font-size: .74rem; text-shadow: 0 1px 5px rgba(0,0,0,.7); scroll-snap-align: center; }
