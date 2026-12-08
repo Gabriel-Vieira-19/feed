@@ -1,5 +1,6 @@
 import { config, splitEventTitle } from "../config.js";
 import { escapeHtml, formatBytes } from "../lib/utils.js";
+import { confirmDialog } from "../ui/dialog.js";
 
 const KEY_STORAGE = "feed_admin_key";
 
@@ -175,7 +176,7 @@ export function mountAdmin(root) {
         say(`Nada novo para recuperar. Arquivos do app no Drive: ${preview.driveFiles}. Sem identificação do app: ${preview.withoutGroup}. Ignorados: ${preview.skipped}.`);
         return;
       }
-      if (!confirm(`Encontrei ${preview.found} publicação(ões) para recuperar do Drive. Importar agora?`)) { say("Importação cancelada."); return; }
+      if (!(await confirmDialog({ title: "Recuperar do Drive", message: `Encontrei ${preview.found} publicação(ões) para recuperar. Importar agora?`, confirmLabel: "Importar" }))) { say("Importação cancelada."); return; }
       const data = await adminFetch("/api/admin-photo-action", { method: "POST", body: JSON.stringify({ action: "import" }) });
       say(`${data.imported} publicação(ões) recuperada(s). Ignoradas: ${data.skipped}.`);
       await load();
@@ -198,7 +199,7 @@ export function mountAdmin(root) {
     const button = event.target.closest("[data-action]");
     if (!button) return;
     const { action, id } = button.dataset;
-    if (action === "delete" && !confirm("Excluir esta publicação do feed e do Google Drive? Não dá para desfazer.")) return;
+    if (action === "delete" && !(await confirmDialog({ title: "Excluir publicação", message: "Ela sai do feed e do Google Drive. Não dá para desfazer.", confirmLabel: "Excluir", danger: true }))) return;
     button.disabled = true;
     try {
       await adminFetch("/api/admin-photo-action", { method: "POST", body: JSON.stringify({ action, photoId: id }) });

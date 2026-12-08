@@ -3,6 +3,7 @@ const env = import.meta.env;
 export const config = Object.freeze({
   supabaseUrl: String(env.VITE_SUPABASE_URL || "").trim().replace(/\/$/, ""),
   supabasePublishableKey: String(env.VITE_SUPABASE_PUBLISHABLE_KEY || "").trim(),
+  appName: String(env.VITE_APP_NAME || "Noite Dourada").trim(),
   eventTitle: String(env.VITE_EVENT_TITLE || "PEDRO 18").trim(),
   eventSubtitle: String(env.VITE_EVENT_SUBTITLE || "Momentos da festa").trim(),
   feedPageSize: 12,

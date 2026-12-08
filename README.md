@@ -79,3 +79,7 @@ O WASM e o modelo do MediaPipe ficam em `public/mediapipe/` (ignorado pelo git, 
 ## Boomerang e compatibilidade
 
 O boomerang é gravado no navegador com `MediaRecorder`. O Safari e o Chrome recente gravam MP4, que toca em todos os aparelhos. Em um Chrome antigo a gravação cai para WebM, que o iPhone só toca a partir do iOS 17.4.
+
+### Nome, perfil e avisos
+
+O app se chama **Noite Dourada** (troque com `VITE_APP_NAME`). Tocar no nome ou em **Perfil** abre as configurações: nome, número de publicações e curtidas recebidas, e avisos de curtidas e de novas publicações. Os avisos ficam salvos no aparelho e chegam com o app aberto (aviso na tela) ou em segundo plano (notificação do sistema, via `public/sw.js`). Com o app fechado não chega nada: isso exigiria push com servidor. Na tela de entrada a pessoa precisa aceitar que suas publicações são vistas pelos outros e pelo dono da festa.

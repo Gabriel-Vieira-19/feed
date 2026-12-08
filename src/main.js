@@ -6,13 +6,15 @@ import { escapeHtml, normalizeName } from "./lib/utils.js";
 import { icons } from "./ui/icons.js";
 import { initScreenshotProtection } from "./ui/shield.js";
 import { toast } from "./ui/toast.js";
+import { notify } from "./lib/notify.js";
+import { openProfile } from "./views/profile.js";
 import { renderOnboarding } from "./views/onboarding.js";
 import { Stream } from "./views/stream.js";
 
 const NAME_KEY = "feed_display_name";
 const app = document.getElementById("app");
 
-document.title = config.eventTitle;
+document.title = `${config.appName} · ${config.eventTitle}`;
 
 function renderConfigError(missing) {
   app.innerHTML = `
@@ -40,8 +42,8 @@ function startApp(profile) {
   app.innerHTML = `
     <div class="shell">
       <header class="topbar">
-        <div class="brand"><strong>${escapeHtml(number || name)}</strong><span>${escapeHtml(config.eventSubtitle)}</span></div>
-        <button class="profile-pill" type="button" data-profile aria-label="Trocar meu nome">${icons.user.replace("<svg", '<svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"')}<span data-profile-name>${escapeHtml(profile.display_name)}</span></button>
+        <div class="brand"><span class="brand-mark" aria-hidden="true"></span><div class="brand-text"><strong>${escapeHtml(config.appName)}</strong><span>${escapeHtml(config.eventTitle)}</span></div></div>
+        <button class="profile-pill" type="button" data-profile aria-label="Abrir meu perfil">${icons.user.replace("<svg", '<svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"')}<span data-profile-name>${escapeHtml(profile.display_name)}</span></button>
       </header>
       <div data-banner></div>
       <section data-view="feed" aria-label="Feed da festa"></section>
@@ -51,8 +53,8 @@ function startApp(profile) {
         <button class="tab" type="button" data-tab="feed" aria-current="page">${icons.feed}<span>Feed</span></button>
         <button class="tab" type="button" data-tab="collage">${icons.collage}<span>Colagens</span></button>
         <button class="shutter-open" type="button" data-open-camera aria-label="Abrir a câmera">${escapeHtml(number || "")}${number ? "" : icons.heart}</button>
-        <button class="tab" type="button" data-tab="mine">${icons.user}<span>Meus cliques</span></button>
-        <button class="tab" type="button" data-tab-profile>${icons.pencil}<span>Meu nome</span></button>
+        <button class="tab" type="button" data-tab="mine">${icons.heart}<span>Meus cliques</span></button>
+        <button class="tab" type="button" data-tab-profile>${icons.user}<span>Perfil</span></button>
       </nav>
     </div>`;
 
@@ -130,23 +132,15 @@ function startApp(profile) {
   app.querySelector("[data-open-camera]").addEventListener("click", () => launchCamera());
 
   /* ---------- nome ---------- */
-  const renameProfile = async () => {
-    const answer = window.prompt("Como você quer aparecer nas publicações?", state.profile.display_name);
-    if (answer === null) return;
-    const clean = normalizeName(answer);
-    if (clean.length < 2) return toast("Use pelo menos 2 letras.", "error");
-    try {
-      await saveProfile(state.profile.id, clean);
-      state.profile.display_name = clean;
+  const openMyProfile = () => openProfile({
+    profile: state.profile,
+    onNameChanged: clean => {
       storeName(clean);
       app.querySelector("[data-profile-name]").textContent = clean;
-      toast("Nome atualizado. Valerá para as próximas publicações.");
-    } catch {
-      toast("Não foi possível trocar o nome agora.", "error");
-    }
-  };
-  app.querySelector("[data-profile]").addEventListener("click", renameProfile);
-  app.querySelector("[data-tab-profile]").addEventListener("click", renameProfile);
+    },
+  });
+  app.querySelector("[data-profile]").addEventListener("click", openMyProfile);
+  app.querySelector("[data-tab-profile]").addEventListener("click", openMyProfile);
 
   /* ---------- tempo real ---------- */
   let reloadTimer = 0;
@@ -162,6 +156,7 @@ function startApp(profile) {
     const row = payload.new;
     if (payload.eventType === "INSERT") {
       if (row?.user_id === state.profile.id || row?.published === false) return;
+      notify("posts", "Nova publicação", `${row?.display_name || "Alguém"} publicou no feed`);
       state.newCount += 1;
       banner.innerHTML = `<button class="banner btn-block" style="border:0;color:inherit;width:100%" type="button" data-new>${state.newCount === 1 ? "1 publicação nova" : `${state.newCount} publicações novas`}. Toque para ver.</button>`;
       banner.querySelector("[data-new]").addEventListener("click", () => {
@@ -173,6 +168,12 @@ function startApp(profile) {
     } else if (payload.eventType === "DELETE" || row?.published === false) {
       reloadSoon();
     } else if (payload.eventType === "UPDATE" && row?.id) {
+      const known = feed.photos.find(item => item.id === row.id) || state.mine?.photos.find(item => item.id === row.id);
+      const before = known ? Number(known.likes_count || 0) : null;
+      const now = Number(row.likes_count || 0);
+      if (row.user_id === state.profile.id && before !== null && now > before) {
+        notify("likes", "Nova curtida", now === 1 ? "Sua publicação recebeu 1 curtida" : `Sua publicação já tem ${now} curtidas`);
+      }
       feed.syncLikes(row.id, Number(row.likes_count || 0));
       state.mine?.syncLikes(row.id, Number(row.likes_count || 0));
     }

@@ -6,6 +6,7 @@ import { fetchFeed } from "../lib/supabase.js";
 import { escapeHtml, uuid } from "../lib/utils.js";
 import { icons } from "../ui/icons.js";
 import { toast } from "../ui/toast.js";
+import { confirmDialog } from "../ui/dialog.js";
 
 /*
   Seção "Colagens" (só na vertical): a pessoa escolhe o modelo, vê a forma da colagem, toca no quadro
@@ -53,7 +54,6 @@ export function openCollageEditor(layout, { getUserId = () => null, onPublished 
     </div>
     <div class="collage-stage" data-stage><canvas data-board></canvas></div>
     <div class="collage-bottom">
-      <p class="collage-hint" data-hint></p>
       <div class="rail" role="group" aria-label="Cor da colagem">${themes.map(t => `<button class="chip" type="button" data-theme="${t.id}" aria-pressed="${t.id === themeId}"><span class="chip-thumb" style="background:${t.bg}"></span><span>${t.label}</span></button>`).join("")}</div>
       <div class="upload-info" data-info hidden><strong data-label>Preparando</strong><div class="progress"><div data-bar></div></div></div>
       <div class="review-actions">
@@ -69,7 +69,6 @@ export function openCollageEditor(layout, { getUserId = () => null, onPublished 
 
   const stage = root.querySelector("[data-stage]");
   const board = root.querySelector("[data-board]");
-  const hint = root.querySelector("[data-hint]");
   const publishButton = root.querySelector('[data-act="publish"]');
   const saveButton = root.querySelector('[data-act="save"]');
   const ctx = board.getContext("2d");
@@ -94,9 +93,6 @@ export function openCollageEditor(layout, { getUserId = () => null, onPublished 
     drawCollage(ctx, layout, themeId, photos, { scale: board.width / layout.w, showEmpty: true, activeIndex: selected });
     const total = layout.slots.length;
     const done = filled();
-    hint.textContent = done === total
-      ? "Pronta! Toque em um quadro para trocar a foto."
-      : `Toque no quadro onde quer a foto (${done} de ${total}).`;
     publishButton.disabled = busy || done !== total;
     saveButton.disabled = busy || done !== total;
   }
@@ -225,9 +221,9 @@ export function openCollageEditor(layout, { getUserId = () => null, onPublished 
     redraw();
   });
 
-  function close(force = false) {
+  async function close(force = false) {
     if (busy) return;
-    if (!force && filled() > 0 && !window.confirm("Descartar esta colagem? As fotos tiradas continuam em Meus cliques.")) return;
+    if (!force && filled() > 0 && !(await confirmDialog({ title: "Descartar a colagem?", message: "As fotos tiradas continuam guardadas em Meus cliques.", confirmLabel: "Descartar", cancelLabel: "Continuar editando", danger: true }))) return;
     window.removeEventListener("resize", fit);
     window.visualViewport?.removeEventListener("resize", fit);
     root.remove();

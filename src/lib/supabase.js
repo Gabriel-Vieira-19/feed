@@ -108,6 +108,14 @@ export async function fetchFeed({ offset = 0, limit = config.feedPageSize, userI
   };
 }
 
+/** Total de publicações e de curtidas recebidas pelo usuário. */
+export async function fetchMyStats(userId) {
+  const { data, error } = await getSupabase().from("photos").select("likes_count").eq("user_id", userId).eq("published", true);
+  if (error) throw error;
+  const rows = data || [];
+  return { posts: rows.length, likes: rows.reduce((sum, row) => sum + Number(row.likes_count || 0), 0) };
+}
+
 export async function setLike(photoId, shouldLike) {
   const supabase = getSupabase();
   const { data: sessionData, error: sessionError } = await supabase.auth.getSession();

@@ -5,6 +5,7 @@ import { deleteDraft, listDrafts } from "../lib/drafts.js";
 import { downloadBlob, escapeHtml, formatRelativeTime, clamp, uuid } from "../lib/utils.js";
 import { icons } from "../ui/icons.js";
 import { toast } from "../ui/toast.js";
+import { confirmDialog } from "../ui/dialog.js";
 
 const SORTS = {
   newest: "Mais recentes",
@@ -172,7 +173,7 @@ export class Stream {
     if (!draft) return;
     const act = button.dataset.draftAct;
     if (act === "delete") {
-      if (!window.confirm("Excluir este rascunho?")) return;
+      if (!(await confirmDialog({ title: "Excluir rascunho", message: "Ele some deste aparelho e não dá para recuperar.", confirmLabel: "Excluir", danger: true }))) return;
       await deleteDraft(draft.id);
       return this.loadDrafts();
     }
