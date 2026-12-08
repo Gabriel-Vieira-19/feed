@@ -2,7 +2,7 @@ import { config } from "../config.js";
 import { fetchFeed, setLike } from "../lib/supabase.js";
 import { downloadOriginal, publishCapture } from "../lib/drive.js";
 import { deleteDraft, listDrafts } from "../lib/drafts.js";
-import { downloadBlob, escapeHtml, formatRelativeTime, clamp, uuid } from "../lib/utils.js";
+import { downloadBlob, escapeHtml, formatRelativeTime, uuid } from "../lib/utils.js";
 import { icons } from "../ui/icons.js";
 import { toast } from "../ui/toast.js";
 import { confirmDialog } from "../ui/dialog.js";
@@ -26,12 +26,6 @@ function readLayout() {
 }
 function writeLayout(value) {
   try { localStorage.setItem("feed_layout", value); } catch { /* sem armazenamento */ }
-}
-
-/** Proporção real da publicação (largura / altura), para a imagem aparecer inteira, sem zoom. null = desconhecida. */
-function aspectOf(photo) {
-  if (!photo.width || !photo.height) return null;
-  return clamp(photo.width / photo.height, 0.4, 2).toFixed(4);
 }
 
 /**
@@ -240,13 +234,12 @@ export class Stream {
       ? `<video src="${photo.preview_url}" muted loop playsinline preload="metadata" aria-label="Boomerang de ${escapeHtml(photo.display_name)}"></video><span class="print-badge" title="Boomerang">${icons.loop.replace("<svg", '<svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"')}</span>`
       : `<img src="${photo.preview_url}" alt="Foto de ${escapeHtml(photo.display_name)}" loading="lazy" decoding="async" />`;
     const initial = escapeHtml(String(photo.display_name || "?").trim().charAt(0).toUpperCase());
-    const ratio = aspectOf(photo);
     const download = this.mode === "mine"
       ? `<button class="icon-btn" type="button" data-download="${photo.id}" aria-label="Baixar o original">${icons.download.replace("<svg", '<svg fill="none" stroke="currentColor" stroke-width="1.9"')}</button>`
       : "";
     return `
       <article class="print" data-id="${photo.id}">
-        <div class="print-media${ratio ? "" : " free"}"${ratio ? ` style="aspect-ratio:${ratio}"` : ""}>${media}</div>
+        <div class="print-media">${media}</div>
         <div class="print-caption">
           <div class="author"><span class="author-dot">${initial}</span><span class="author-text"><strong>${escapeHtml(photo.display_name)}</strong><small>${formatRelativeTime(photo.created_at)}</small></span></div>
         </div>

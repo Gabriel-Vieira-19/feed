@@ -110,8 +110,7 @@
 .sort select { min-height: 2.5rem; padding: 0 .75rem; border-radius: 12px; border: 2px solid rgba(245,239,223,.2); background: var(--color-palco); }
 
 .stream { display: grid; gap: 1rem; padding: .5rem .9rem 1rem; max-width: 24rem; margin: 0 auto; }
-.stream.is-grid { display: block; column-count: 3; column-gap: .4rem; padding-inline: .5rem; max-width: 40rem; }
-.stream.is-grid .print { break-inside: avoid; margin-bottom: .4rem; }
+.stream.is-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem; padding-inline: .5rem; max-width: 40rem; }
 .layout-switch { display: inline-flex; padding: .2rem; border-radius: 999px; background: rgba(245,239,223,.1); }
 .layout-switch button { width: 2.4rem; height: 2.2rem; border: 0; border-radius: 999px; background: transparent; color: var(--color-neblina); display: grid; place-items: center; }
 .layout-switch button[aria-pressed="true"] { background: var(--color-balada); color: var(--color-noite); }
@@ -119,9 +118,8 @@
 
 /* cada publicação é uma imagem de ponta a ponta com informações em vidro por cima */
 .print { position: relative; border-radius: 22px; overflow: hidden; background: var(--color-palco); box-shadow: 0 14px 34px rgba(0,0,0,.35), inset 0 0 0 1px rgba(216,179,106,.25); isolation: isolate; }
-.print-media { position: relative; overflow: hidden; background: var(--color-palco); }
+.print-media { position: relative; overflow: hidden; background: #000; aspect-ratio: 4 / 5; }
 .print-media img, .print-media video { display: block; width: 100%; height: 100%; object-fit: contain; }
-.print-media.free img, .print-media.free video { height: auto; min-height: 8rem; }
 .print::after { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(180deg, rgba(7,26,51,.55) 0%, rgba(7,26,51,0) 24%, rgba(7,26,51,0) 70%, rgba(7,26,51,.6) 100%); }
 .print-badge { position: absolute; left: .8rem; bottom: .8rem; z-index: 2; display: grid; place-items: center; width: 2.1rem; height: 2.1rem; border-radius: 50%; color: var(--color-flash); background: rgba(7,26,51,.45); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
 .print-caption { position: absolute; left: .7rem; right: .7rem; top: .7rem; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: .6rem; pointer-events: none; }

@@ -169,8 +169,8 @@ export class FaceScene {
       this.callAspect = A;
       const fresh = {
         bg: callBackground(this.callImage, A),
-        overlay: callOverlay(A, this.callOptions.label, this.callOptions.time),
-        pip: pipFrame(A, 0.09),
+        overlay: callOverlay(A),
+        pip: pipFrame(A, 0.03),
       };
       for (const sprite of this.sprites) {
         const texture = fresh[sprite.data.role];
