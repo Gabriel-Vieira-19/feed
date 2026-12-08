@@ -38,7 +38,6 @@
   button, input, select { font: inherit; color: inherit; }
   button { cursor: pointer; }
   :focus-visible { outline: 3px solid var(--color-balada); outline-offset: 2px; border-radius: 6px; }
-  img, video, canvas { -webkit-user-drag: none; user-select: none; -webkit-touch-callout: none; }
 }
 
 /* ---------- tipografia ---------- */
@@ -237,10 +236,6 @@ input[type="range"] { width: 100%; accent-color: var(--color-balada); min-height
 
 .banner { padding: .6rem 1rem; text-align: center; background: var(--color-pista); font-weight: 600; font-size: .9rem; }
 
-/* ---------- proteção contra capturas casuais ---------- */
-.capture-protection-shield { pointer-events: none; position: fixed; inset: 0; z-index: 200; display: none; background: rgba(7,26,51,.55); backdrop-filter: blur(26px); -webkit-backdrop-filter: blur(26px); }
-.capture-protection-shield.is-visible { display: block; }
-
 /* ---------- administração ---------- */
 .admin { max-width: 56rem; margin: 0 auto; padding: calc(1.25rem + env(safe-area-inset-top)) 1.1rem 4rem; display: grid; gap: 1.5rem; }
 .admin h1 { margin: 0; font-size: 1.75rem; }
@@ -269,15 +264,6 @@ input[type="range"] { width: 100%; accent-color: var(--color-balada); min-height
 .head-tools { display: grid; justify-items: end; gap: .5rem; }
 .head-tools .sort { grid-auto-flow: column; align-items: center; gap: .5rem; }
 
-/* ---------- publicações protegidas (visualização por toque longo) ---------- */
-.print-media.is-guarded { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: pan-y; background: #000; cursor: pointer; }
-.print-media.is-guarded img, .print-media.is-guarded video { pointer-events: none; -webkit-user-drag: none; opacity: 0; visibility: hidden; transition: none; }
-.print-media.is-guarded.is-revealed img, .print-media.is-guarded.is-revealed video { opacity: 1; visibility: visible; }
-.veil { position: absolute; inset: 0; z-index: 1; display: grid; place-content: center; justify-items: center; gap: .5rem; color: rgba(245,239,223,.78); font-weight: 600; font-size: .95rem; background: #000; pointer-events: none; }
-.print-media.is-revealed .veil { display: none; }
-.print-media.is-guarded .print-badge { display: none; }
-.capture-protection-shield { background: #000 !important; }
-@media print { body { display: none !important; } }
 
 /* ---------- colagens ---------- */
 .collage-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .9rem; padding: .25rem 1.1rem 7rem; }

@@ -42,10 +42,6 @@ Fixos, sem ajuste pelo usuário (original, vintage, dourado, negativo, cinema, a
 
 Aba **Colagens** (sempre na vertical): o usuário escolhe o modelo (`src/collage/layouts.js`), vê a forma da colagem, toca no quadro desejado e escolhe a origem: câmera do app (com filtros e efeitos ou sem nada) ou suas fotos de **Meus cliques** (publicadas e rascunhos). Não há caminho para a galeria do aparelho. A colagem pode ser publicada ou guardada como rascunho. Fotos tiradas na câmera podem ser guardadas em Meus cliques sem publicar. Os rascunhos ficam só no aparelho (IndexedDB, `src/lib/drafts.js`), com limite de 60, e podem ser publicados, baixados ou excluídos em Meus cliques.
 
-### Proteção contra prints
-
-O navegador não permite bloquear screenshot de verdade (isso só existe em app nativo ou vídeo com DRM). O app usa o que a web oferece: publicações de **outras pessoas** ficam pretas e só aparecem enquanto o dedo segura a foto; soltar, rolar, trocar de app ou apertar atalhos de captura volta ao preto (`views/stream.js`, `ui/shield.js`). Imagens não arrastam nem abrem o menu de salvar. As suas próprias publicações aparecem normalmente. Para desligar, defina `VITE_PROTECT_POSTS=0`.
-
 ### Recuperar publicações antigas
 
 No painel `/?admin=drive`, o botão **Recuperar publicações antigas do Drive** lê os arquivos do app no Drive (originais e prévias ligados pelo `upload_group`) e recria as linhas que faltam no banco. Nada é apagado. Publicações sem dono conhecido ficam vinculadas ao primeiro usuário existente.

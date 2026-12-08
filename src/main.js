@@ -4,7 +4,6 @@ import { ensureAnonymousSession, getOwnProfile, getSupabase, saveProfile, subscr
 import { loadPendingCapture, requestPersistentStorage } from "./lib/pending-upload.js";
 import { escapeHtml, normalizeName } from "./lib/utils.js";
 import { icons } from "./ui/icons.js";
-import { initScreenshotProtection } from "./ui/shield.js";
 import { toast } from "./ui/toast.js";
 import { notify } from "./lib/notify.js";
 import { openProfile } from "./views/profile.js";
@@ -211,7 +210,6 @@ async function bootstrap() {
   const missing = assertPublicConfig();
   if (missing.length) return renderConfigError(missing);
 
-  initScreenshotProtection();
   requestPersistentStorage();
 
   let profile = null;

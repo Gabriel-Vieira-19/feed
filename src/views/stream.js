@@ -57,7 +57,7 @@ export class Stream {
     const title = mode === "mine" ? "Meus cliques" : "Feed da festa";
     const lead = mode === "mine"
       ? "Suas publicações. Só você pode baixar os originais."
-      : config.protectOthersPosts ? "Segure a foto para ver. Ao soltar, ela some, e prints saem pretos." : "Tudo o que está acontecendo, em tempo real.";
+      : "Tudo o que está acontecendo, em tempo real.";
     root.innerHTML = `
       <div class="view-head">
         <div><h1 class="display">${title}</h1><p>${lead}</p></div>
@@ -93,7 +93,6 @@ export class Stream {
     });
     root.querySelector("[data-load-more]").addEventListener("click", () => this.load(false));
     this.list.addEventListener("click", event => this.#onClick(event));
-    this.#bindGuard();
 
     // Boomerangs só tocam quando aparecem na tela.
     if ("IntersectionObserver" in window) {
@@ -225,24 +224,6 @@ export class Stream {
     this.moreBox.hidden = this.done;
   }
 
-  /* Só mostra a publicação enquanto há um dedo (ou o mouse) pressionando. Soltou, rolou a tela,
-     trocou de app ou apertou um atalho de captura: volta a ficar preta na hora. */
-  #bindGuard() {
-    const hideAll = () => this.list.querySelectorAll(".is-revealed").forEach(el => el.classList.remove("is-revealed"));
-    this.list.addEventListener("pointerdown", event => {
-      const box = event.target.closest(".is-guarded");
-      if (!box || event.target.closest("button")) return;
-      box.classList.add("is-revealed");
-    });
-    for (const type of ["pointerup", "pointercancel", "pointerleave"]) this.list.addEventListener(type, hideAll, true);
-    for (const type of ["pointerup", "pointercancel", "touchend", "touchcancel", "scroll", "blur", "pagehide", "contextmenu"]) {
-      window.addEventListener(type, hideAll, { capture: true, passive: true });
-    }
-    document.addEventListener("visibilitychange", hideAll);
-    document.addEventListener("capture-guard", hideAll);
-    this.hideGuarded = hideAll;
-  }
-
   #prepareVideo(video) {
     video.muted = true;
     video.defaultMuted = true;
@@ -262,14 +243,12 @@ export class Stream {
       : `<img src="${photo.preview_url}" alt="Foto de ${escapeHtml(photo.display_name)}" loading="lazy" decoding="async" />`;
     const initial = escapeHtml(String(photo.display_name || "?").trim().charAt(0).toUpperCase());
     const ratio = this.layout === "grid" ? "4 / 5" : aspectOf(photo);
-    // Publicações de outras pessoas ficam pretas, como a "visualização única": só aparecem enquanto o dedo segura.
-    const guarded = config.protectOthersPosts && photo.user_id !== this.getUserId();
     const download = this.mode === "mine"
       ? `<button class="icon-btn" type="button" data-download="${photo.id}" aria-label="Baixar o original">${icons.download.replace("<svg", '<svg fill="none" stroke="currentColor" stroke-width="1.9"')}</button>`
       : "";
     return `
       <article class="print" data-id="${photo.id}">
-        <div class="print-media${guarded ? " is-guarded" : ""}" style="aspect-ratio:${ratio}">${media}${guarded ? `<div class="veil" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg><span>Segure para ver</span></div>` : ""}</div>
+        <div class="print-media" style="aspect-ratio:${ratio}">${media}</div>
         <div class="print-caption">
           <div class="author"><span class="author-dot">${initial}</span><span class="author-text"><strong>${escapeHtml(photo.display_name)}</strong><small>${formatRelativeTime(photo.created_at)}</small></span></div>
         </div>
@@ -364,6 +343,5 @@ export class Stream {
   destroy() {
     this.draftUrls.forEach(url => URL.revokeObjectURL(url));
     this.observer?.disconnect();
-    this.hideGuarded?.();
   }
 }

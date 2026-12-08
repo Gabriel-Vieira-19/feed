@@ -7,8 +7,6 @@ export const config = Object.freeze({
   eventTitle: String(env.VITE_EVENT_TITLE || "PEDRO 18").trim(),
   eventSubtitle: String(env.VITE_EVENT_SUBTITLE || "Momentos da festa").trim(),
   feedPageSize: 12,
-  // Publicações de outras pessoas só aparecem enquanto o dedo segura (VITE_PROTECT_POSTS=0 desliga).
-  protectOthersPosts: String(env.VITE_PROTECT_POSTS ?? "1") !== "0",
   maxPhotoBytes: 30 * 1024 * 1024,
   maxDisplayNameLength: 40,
   refreshIntervalMs: 30_000,
