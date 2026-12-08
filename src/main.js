@@ -7,6 +7,8 @@ import { icons } from "./ui/icons.js";
 import { toast } from "./ui/toast.js";
 import { notify } from "./lib/notify.js";
 import { openProfile } from "./views/profile.js";
+import { openHelp } from "./views/help.js";
+import { runFirstTime, startTour } from "./ui/tour.js";
 import { renderOnboarding } from "./views/onboarding.js";
 import { Stream } from "./views/stream.js";
 
@@ -42,7 +44,8 @@ function startApp(profile) {
     <div class="shell">
       <header class="topbar">
         <div class="brand"><span class="brand-mark" aria-hidden="true"></span><div class="brand-text"><strong>${escapeHtml(config.appName)}</strong><span>${escapeHtml(config.eventTitle)}</span></div></div>
-        <button class="profile-pill" type="button" data-profile aria-label="Abrir meu perfil">${icons.user.replace("<svg", '<svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"')}<span data-profile-name>${escapeHtml(profile.display_name)}</span></button>
+        <div class="top-actions"><button class="round-btn mini" type="button" data-help aria-label="Ajuda e dúvidas">${icons.help}</button>
+        <button class="profile-pill" type="button" data-profile aria-label="Abrir meu perfil">${icons.user.replace("<svg", '<svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"')}<span data-profile-name>${escapeHtml(profile.display_name)}</span></button></div>
       </header>
       <div data-banner></div>
       <section data-view="feed" aria-label="Feed da festa"></section>
@@ -131,6 +134,7 @@ function startApp(profile) {
   app.querySelector("[data-open-camera]").addEventListener("click", () => launchCamera());
 
   /* ---------- nome ---------- */
+  app.querySelector("[data-help]").addEventListener("click", () => openHelp({ onTour: startTour }));
   const openMyProfile = () => openProfile({
     profile: state.profile,
     onNameChanged: clean => {
@@ -187,6 +191,9 @@ function startApp(profile) {
       launchCamera(pending);
     });
   });
+
+  // Primeira visita: pede a câmera e mostra o tutorial.
+  setTimeout(() => runFirstTime(), 900);
 
   // Baixa a câmera (Three.js etc.) em segundo plano para ela abrir rápido quando a pessoa tocar.
   const prefetch = () => import("./camera/CameraStudio.js").catch(() => {});

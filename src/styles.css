@@ -342,3 +342,33 @@ input[type="range"] { width: 100%; accent-color: var(--color-balada); min-height
 .consent b { color: var(--color-flash); }
 .check { display: flex; align-items: center; gap: .6rem; font-weight: 600; cursor: pointer; }
 .check input { width: 1.35rem; height: 1.35rem; accent-color: var(--color-balada); }
+
+/* ---------- topo: ajuda ---------- */
+.top-actions { display: flex; align-items: center; gap: .5rem; flex: none; }
+.round-btn.mini { width: 2.5rem; height: 2.5rem; background: var(--color-palco); }
+.round-btn.mini svg { width: 1.3rem; height: 1.3rem; }
+
+/* ---------- cartões flutuantes (câmera e tutorial) ---------- */
+.float-card { position: fixed; left: 50%; bottom: calc(6.4rem + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 90; width: min(92vw, 24rem); box-sizing: border-box; display: grid; gap: .6rem; padding: 1.2rem; border-radius: 24px; background: linear-gradient(180deg, #123560, var(--color-palco)); box-shadow: 0 20px 50px rgba(0,0,0,.55), inset 0 0 0 1px rgba(216,179,106,.4); animation: float-in .25s ease-out; }
+.camera-card { bottom: auto; top: 50%; transform: translate(-50%, -50%); z-index: 100; }
+@keyframes float-in { from { opacity: 0; margin-bottom: -12px; } }
+.float-card h2 { margin: 0; font-size: 1.2rem; }
+.float-card p { margin: 0; color: var(--color-neblina); font-size: .95rem; }
+.float-icon { display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: 50%; background: rgba(216,179,106,.18); color: var(--color-balada); }
+.float-icon svg { width: 1.6rem; height: 1.6rem; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.tour-actions { display: flex; justify-content: flex-end; gap: .5rem; margin-top: .3rem; }
+.tour-actions [data-skip] { margin-right: auto; border: 0; box-shadow: none; color: var(--color-neblina); }
+.tour-dots { display: flex; gap: .3rem; }
+.tour-dots i { width: .45rem; height: .45rem; border-radius: 50%; background: rgba(245,239,223,.25); }
+.tour-dots i.on { width: 1.3rem; border-radius: 999px; background: var(--color-balada); }
+.tour-highlight { position: relative; z-index: 2; border-radius: 16px; animation: tour-pulse 1.4s ease-in-out infinite; }
+@keyframes tour-pulse { 0%, 100% { box-shadow: 0 0 0 2px var(--color-balada), 0 0 0 0 rgba(216,179,106,.5); } 50% { box-shadow: 0 0 0 2px var(--color-balada), 0 0 0 10px rgba(216,179,106,0); } }
+.shutter-open.tour-highlight, .round-btn.tour-highlight { border-radius: 50%; }
+
+/* ---------- ajuda ---------- */
+.faq { border-top: 1px solid rgba(245,239,223,.1); padding: .2rem 0; }
+.faq summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .7rem 0; font-weight: 600; }
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary::after { content: "+"; flex: none; color: var(--color-balada); font-size: 1.4rem; line-height: 1; }
+.faq[open] summary::after { content: "–"; }
+.faq p { margin: 0 0 .8rem; color: var(--color-neblina); font-size: .95rem; line-height: 1.55; }

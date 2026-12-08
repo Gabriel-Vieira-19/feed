@@ -4,6 +4,8 @@ import { getPrefs, setPref, systemPermission, systemSupported } from "../lib/not
 import { escapeHtml, normalizeName } from "../lib/utils.js";
 import { icons } from "../ui/icons.js";
 import { toast } from "../ui/toast.js";
+import { openHelp } from "./help.js";
+import { startTour } from "../ui/tour.js";
 
 /* Configurações do perfil: nome, números de curtidas e avisos. */
 
@@ -47,6 +49,12 @@ export function openProfile({ profile, onNameChanged = () => {} }) {
       </section>
 
       <section class="panel">
+        <h2>Ajuda</h2>
+        <button class="btn btn-ghost" type="button" data-help-open>Dúvidas e passo a passo</button>
+        <button class="btn btn-ghost" type="button" data-tour-open>Ver o tutorial de novo</button>
+      </section>
+
+      <section class="panel">
         <h2>Privacidade</h2>
         <p class="panel-note">Suas publicações aparecem para as outras pessoas da festa, e o dono da festa tem acesso a todas elas, inclusive aos originais. Rascunhos ficam só neste aparelho.</p>
       </section>
@@ -62,6 +70,8 @@ export function openProfile({ profile, onNameChanged = () => {} }) {
   const onKey = event => { if (event.key === "Escape" && !document.querySelector(".modal-backdrop")) close(); };
   document.addEventListener("keydown", onKey);
   root.querySelector("[data-close]").addEventListener("click", close);
+  root.querySelector("[data-help-open]").addEventListener("click", () => openHelp({ onTour: () => { close(); startTour(); } }));
+  root.querySelector("[data-tour-open]").addEventListener("click", () => { close(); startTour(); });
 
   fetchMyStats(profile.id).then(stats => {
     root.querySelector("[data-stat-posts]").textContent = stats.posts;
