@@ -16,6 +16,7 @@
   --color-neblina: #aeb9c7;
 
   --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --font-brand: "Fraunces", "Iowan Old Style", Georgia, serif;
   --font-body: "Hanken Grotesk", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
@@ -94,16 +95,15 @@
   background: color-mix(in srgb, var(--color-noite) 88%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
 }
 .brand { display: flex; align-items: center; gap: .55rem; min-width: 0; flex: 1 1 auto; }
-.brand-mark { flex: none; width: 2rem; height: 2rem; border-radius: 12px; background: linear-gradient(145deg, #f0dba3, var(--color-balada) 55%, #a8812f); box-shadow: 0 4px 14px rgba(216,179,106,.35); -webkit-mask: none; position: relative; }
-.brand-mark::after { content: ""; position: absolute; inset: 0; background: var(--color-noite); clip-path: polygon(50% 18%, 58% 42%, 82% 50%, 58% 58%, 50% 82%, 42% 58%, 18% 50%, 42% 42%); }
+.brand-mark { flex: none; width: 2rem; height: 2rem; border-radius: 12px; background: url("/brand-mark.png") center / cover no-repeat, var(--color-palco); box-shadow: 0 4px 14px rgba(216,179,106,.28), inset 0 0 0 1px rgba(216,179,106,.25); position: relative; }
 .brand-text { display: grid; min-width: 0; line-height: 1.1; }
-.brand strong { font-family: var(--font-display); font-weight: 800; font-size: 1.1rem; background: linear-gradient(90deg, #f0dba3, var(--color-balada)); -webkit-background-clip: text; background-clip: text; color: transparent; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.brand strong { font-family: var(--font-brand); font-weight: 700; font-style: italic; letter-spacing: -.01em; font-size: 1.3rem; background: linear-gradient(90deg, #f0dba3, var(--color-balada)); -webkit-background-clip: text; background-clip: text; color: transparent; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .brand-text span { color: var(--color-neblina); font-size: .78rem; letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.welcome-brand { display: inline-flex; align-items: center; gap: .6rem; font-family: var(--font-display); font-weight: 800; font-size: 1.15rem; color: var(--color-balada); }
+.welcome-brand { display: inline-flex; align-items: center; gap: .6rem; font-family: var(--font-brand); font-weight: 700; font-style: italic; font-size: 1.5rem; color: var(--color-balada); }
 .profile-pill { display: inline-flex; align-items: center; gap: .4rem; max-width: 34vw; min-height: 2.35rem; padding: 0 .8rem; border: 0; border-radius: 999px; background: var(--color-palco); font-weight: 600; font-size: .92rem; }
 .profile-pill svg { display: none; flex: none; }
 @media (min-width: 400px) { .profile-pill { max-width: 40vw; } .profile-pill svg { display: block; } }
-@media (min-width: 440px) { .brand strong { font-size: 1.2rem; } }
+@media (min-width: 440px) { .brand strong { font-size: 1.45rem; } }
 .profile-pill span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .view-head { padding: 1.25rem 1.1rem .75rem; display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; }
@@ -410,3 +410,6 @@ input[type="range"] { width: 100%; accent-color: var(--color-balada); min-height
 /* Rolagem infinita: o botão vira só um aviso discreto de carregamento (continua clicável como reserva). */
 .stream.is-auto [data-load-more] { opacity: .75; }
 .stream.is-auto [data-load-more].is-loading { pointer-events: none; opacity: .5; }
+
+/* Telas muito estreitas: o nome continua inteiro. */
+@media (max-width: 359px) { .brand strong { font-size: 1.1rem; } .brand-text span { font-size: .7rem; } }

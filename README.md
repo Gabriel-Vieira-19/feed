@@ -78,7 +78,7 @@ O boomerang é gravado no navegador com `MediaRecorder`. O Safari e o Chrome rec
 
 ### Nome, perfil e avisos
 
-O app se chama **Noite Dourada** (troque com `VITE_APP_NAME`). Tocar no nome ou em **Perfil** abre as configurações: nome, número de publicações e curtidas recebidas e avisos de curtidas e de novas publicações.
+O app se chama **Resenhage** (troque com `VITE_APP_NAME`). Tocar no nome ou em **Perfil** abre as configurações: nome, número de publicações e curtidas recebidas e avisos de curtidas e de novas publicações.
 
 **Avisos só fora do app (push):** dentro do app não aparece nenhum aviso na tela; só uma **bolinha dourada em Meus cliques** quando chegam curtidas novas (some ao abrir a aba; compara o total de curtidas com o último visto, guardado no aparelho). Ao tocar no aviso do celular, o app abre na aba certa. O service worker mostra o aviso em todo push (o Safari/iPhone cancela a inscrição se algum push passar sem aviso); nos outros navegadores, com o app à vista, ele fica quieto. O aparelho se inscreve pela Push API (`src/lib/push.js`, `public/sw.js`) e a inscrição fica em `push_subscriptions`. O banco chama a função `supabase/functions/push-notify` quando há publicação nova ou curtida nova. Cada pessoa recebe no máximo **um aviso de curtida por publicação**, mesmo que curta e descurta várias vezes. As chaves VAPID ficam no schema `private` do banco (veja `supabase/push_notifications.sql`). No iPhone os avisos só funcionam com o app adicionado à tela inicial (o app tem manifesto e ícones para isso).
 
