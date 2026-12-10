@@ -43,6 +43,26 @@ export class CameraSession {
     return Boolean(navigator.mediaDevices?.getUserMedia) && window.isSecureContext !== false;
   }
 
+  get videoTrack() {
+    return this.stream?.getVideoTracks?.()[0] || null;
+  }
+
+  /** Lanterna da câmera traseira (Android/Chrome). O Safari do iPhone não libera, então devolve false. */
+  get torchSupported() {
+    try { return Boolean(this.videoTrack?.getCapabilities?.().torch); } catch { return false; }
+  }
+
+  async setTorch(on) {
+    const track = this.videoTrack;
+    if (!track) return false;
+    try {
+      await track.applyConstraints({ advanced: [{ torch: Boolean(on) }] });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   /** Espelhar só a câmera frontal. A traseira nunca é espelhada. */
   get mirrored() {
     return this.facing === "user";

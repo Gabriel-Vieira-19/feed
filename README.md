@@ -80,6 +80,15 @@ O boomerang é gravado no navegador com `MediaRecorder`. O Safari e o Chrome rec
 
 O app se chama **Noite Dourada** (troque com `VITE_APP_NAME`). Tocar no nome ou em **Perfil** abre as configurações: nome, número de publicações e curtidas recebidas e avisos de curtidas e de novas publicações.
 
-**Avisos com o app fechado (push):** o aparelho se inscreve pela Push API (`src/lib/push.js`, `public/sw.js`) e a inscrição fica em `push_subscriptions`. O banco chama a função `supabase/functions/push-notify` quando há publicação nova ou curtida nova. Cada pessoa recebe no máximo **um aviso de curtida por publicação**, mesmo que curta e descurta várias vezes. As chaves VAPID ficam no schema `private` do banco (veja `supabase/push_notifications.sql`). No iPhone os avisos só funcionam com o app adicionado à tela inicial (o app tem manifesto e ícones para isso).
+**Avisos só fora do app (push):** dentro do app não aparece nenhum aviso na tela; só uma **bolinha dourada em Meus cliques** quando chegam curtidas novas (some ao abrir a aba; compara o total de curtidas com o último visto, guardado no aparelho). Ao tocar no aviso do celular, o app abre na aba certa. O service worker mostra o aviso em todo push (o Safari/iPhone cancela a inscrição se algum push passar sem aviso); nos outros navegadores, com o app à vista, ele fica quieto. O aparelho se inscreve pela Push API (`src/lib/push.js`, `public/sw.js`) e a inscrição fica em `push_subscriptions`. O banco chama a função `supabase/functions/push-notify` quando há publicação nova ou curtida nova. Cada pessoa recebe no máximo **um aviso de curtida por publicação**, mesmo que curta e descurta várias vezes. As chaves VAPID ficam no schema `private` do banco (veja `supabase/push_notifications.sql`). No iPhone os avisos só funcionam com o app adicionado à tela inicial (o app tem manifesto e ícones para isso).
 
 Na tela de entrada a pessoa precisa aceitar que suas publicações são vistas pelos outros e pelo dono da festa.
+
+
+### Atualização do app
+
+Cada build grava o seu identificador (commit da Vercel, ou a hora do build) dentro do código (`__BUILD_ID__`) e em `/version.json` (veja `vite.config.js`). O app (`src/lib/updates.js`) compara os dois ao abrir, ao voltar para a frente, quando a internet volta e a cada minuto: se saiu versão nova e a pessoa não está na câmera, numa colagem ou numa janela, ele recarrega sozinho; senão acende uma bolinha no botão de atualizar (topo do app e Perfil). O botão força a versão nova (rebaixa a página, limpa caches e recarrega). O feed também se atualiza sozinho (tempo real, ao voltar para o app e a cada 20 s).
+
+### Flash da câmera
+
+Botão de raio no topo da câmera (guarda a escolha no aparelho). Câmera da frente: a tela acende em branco na foto e vira um anel de luz enquanto grava o boomerang. Câmera de trás: lanterna só na hora do clique, quando o navegador libera (`torch`; o Safari do iPhone não libera, então o botão não aparece).

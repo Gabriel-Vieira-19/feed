@@ -7,6 +7,8 @@ export const icons = {
   heart: svg(`<path d="M20.8 5.8a5 5 0 0 0-7.1 0L12 7.5l-1.7-1.7a5 5 0 0 0-7.1 7.1L12 21l8.8-8.1a5 5 0 0 0 0-7.1Z"/>`),
   download: svg(`<path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M5 20h14"/>`),
   close: svg(`<path d="M6 6l12 12M18 6 6 18"/>`),
+  bolt: svg(`<path d="M13.2 2.8 5.4 13.4h5.5l-.9 7.8 8.2-11h-5.6l.6-7.4Z"/>`),
+  refresh: svg(`<path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v4.5h-4.5"/>`),
   flip: svg(`<path d="M20 11a8 8 0 0 0-14.5-3.5M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.5 3.5M20 20v-4h-4"/>`),
   collage: svg(`<rect x="3" y="3" width="18" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/>`),
   pencil: svg(`<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/>`),

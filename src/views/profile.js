@@ -5,6 +5,8 @@ import { isIos, isStandalone, pushSupported } from "../lib/push.js";
 import { escapeHtml, normalizeName } from "../lib/utils.js";
 import { icons } from "../ui/icons.js";
 import { toast } from "../ui/toast.js";
+import { manualUpdate } from "../ui/update.js";
+import { BUILD_ID, onUpdateAvailable } from "../lib/updates.js";
 import { openHelp } from "./help.js";
 import { startTour } from "../ui/tour.js";
 
@@ -44,9 +46,15 @@ export function openProfile({ profile, onNameChanged = () => {} }) {
 
       <section class="panel">
         <h2>Notificações</h2>
-        ${switchRow("n-likes", "Curtidas", "Aviso quando alguém curtir uma publicação sua, com o total de curtidas.", prefs.likes)}
-        ${switchRow("n-posts", "Novas publicações", "Aviso quando alguém publicar no feed.", prefs.posts)}
+        ${switchRow("n-likes", "Curtidas", "Aviso no celular quando alguém curtir uma publicação sua. No app, uma bolinha aparece em Meus cliques.", prefs.likes)}
+        ${switchRow("n-posts", "Novas publicações", "Aviso no celular quando alguém publicar no feed.", prefs.posts)}
         <p class="panel-note" data-notify-note></p>
+      </section>
+
+      <section class="panel">
+        <h2>Aplicativo</h2>
+        <p class="panel-note" data-version-note></p>
+        <button class="btn btn-ghost" type="button" data-update>Atualizar o app agora</button>
       </section>
 
       <section class="panel">
@@ -63,7 +71,16 @@ export function openProfile({ profile, onNameChanged = () => {} }) {
   document.body.appendChild(root);
   document.documentElement.style.overflow = "hidden";
 
+  const versionNote = root.querySelector("[data-version-note]");
+  const stopWatching = onUpdateAvailable(isNew => {
+    versionNote.textContent = isNew
+      ? `Tem uma versão nova do app. Toque em Atualizar para pegar (você está na ${BUILD_ID}).`
+      : `Versão ${BUILD_ID}. Se alguma novidade não apareceu, toque em Atualizar.`;
+  });
+  root.querySelector("[data-update]").addEventListener("click", event => manualUpdate(event.currentTarget));
+
   const close = () => {
+    stopWatching();
     root.remove();
     document.documentElement.style.overflow = "";
     document.removeEventListener("keydown", onKey);
@@ -86,11 +103,11 @@ export function openProfile({ profile, onNameChanged = () => {} }) {
   function updateNote(result = null) {
     const anyOn = getPrefs().likes || getPrefs().posts;
     if (isIos() && !isStandalone()) note.textContent = "No iPhone, os avisos só funcionam depois de adicionar o app à tela inicial: toque em Compartilhar no Safari e depois em Adicionar à Tela de Início. Abra o app por lá e ligue os avisos de novo.";
-    else if (!pushSupported()) note.textContent = "Este navegador não recebe avisos com o app fechado. Você ainda vê os avisos na tela enquanto o app estiver aberto.";
+    else if (!pushSupported()) note.textContent = "Este navegador não recebe avisos no celular. Em Meus cliques, uma bolinha ainda mostra quando chegam curtidas novas.";
     else if (systemPermission() === "denied") note.textContent = "As notificações estão bloqueadas neste navegador. Libere nas configurações do site (cadeado ao lado do endereço) e ligue de novo.";
     else if (result && !result.active && result.reason === "server") note.textContent = "Não foi possível ativar os avisos agora. Tente de novo em instantes.";
-    else if (anyOn && isPushActive()) note.textContent = "Ativado. Os avisos chegam mesmo com o app fechado. Você recebe um aviso de curtida por pessoa em cada publicação.";
-    else note.textContent = "Ative para receber avisos mesmo com o app fechado.";
+    else if (anyOn && isPushActive()) note.textContent = "Ativado. Os avisos aparecem no celular, fora do app, como qualquer notificação. Você recebe um aviso de curtida por pessoa em cada publicação.";
+    else note.textContent = "Ative para receber avisos no celular, mesmo com o app fechado.";
   }
   updateNote();
   const toggle = kind => async event => {

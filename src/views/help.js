@@ -18,6 +18,7 @@ const sections = [
       ["Como tiro uma foto?", "Toque no botão redondo dourado no meio da barra de baixo. A câmera abre em tela cheia. Toque no botão grande para tirar. Depois você escolhe: Publicar na festa, Salvar sem publicar ou Tirar outra."],
       ["O que é boomerang?", "É um vídeo bem curtinho que vai e volta, sem som. Na câmera, toque em BOOMERANG embaixo do botão grande e depois no botão para gravar. Fique parado e se mexa um pouco: fica mais engraçado."],
       ["Como mudo entre câmera da frente e de trás?", "Toque no botão de setas no canto de cima, à direita da câmera. A câmera da frente fica espelhada, como no espelho. A de trás mostra do jeito real."],
+      ["Como uso o flash?", "Toque no raio no topo da câmera (ele fica dourado quando está ligado). Na câmera da frente, a tela acende em branco na hora da foto, e vira uma moldura clara enquanto você grava o boomerang. Na câmera de trás, a lanterna acende só na hora do clique, nos aparelhos que deixam o navegador usar a lanterna. No iPhone o Safari não libera a lanterna, então lá o botão só aparece na câmera da frente."],
       ["Como uso os filtros?", "Na câmera, toque em Filtros, na lateral direita. Deslize a fileira para os lados para ver todos e toque no que quiser. Escolha Original para ficar sem filtro. O resultado da foto fica igual ao que você vê na tela."],
       ["Como uso os efeitos?", "Toque em Efeitos, na lateral direita. Eles usam o rosto do aniversariante, por exemplo como tatuagem ou confete, e seguem o seu rosto. Deixe o rosto bem à vista e com luz. Para tirar o efeito, escolha a opção sem efeito."],
       ["Posso usar fotos da galeria?", "Não. Só valem fotos e vídeos feitos dentro do app, para o feed ser só de registros da festa."],
@@ -45,14 +46,15 @@ const sections = [
     items: [
       ["Como curto uma publicação?", "Toque no coração da publicação. Toque de novo para tirar a curtida."],
       ["Posso mudar o jeito de ver o feed?", "Pode. No alto do feed há dois botões: um mostra as publicações grandes, outro mostra em grade, com mais fotos de uma vez."],
-      ["Apareceu um aviso de nova publicação.", "Toque nele para atualizar o feed e ver as novidades."],
+      ["As publicações novas aparecem sozinhas?", "Sim. O feed se atualiza sozinho, quando alguém publica e quando você volta para o app. Para forçar, toque no botão de setas redondas no topo."],
     ],
   },
   {
     title: "Perfil e avisos",
     items: [
       ["Como troco meu nome?", "Toque no seu nome no topo ou em Perfil, na barra de baixo. Escreva o novo nome e toque em Salvar nome. Ele muda nas próximas publicações."],
-      ["Como recebo avisos?", "Em Perfil, ligue Curtidas, para saber quando curtirem uma foto sua, e Novas publicações, para saber quando alguém postar. Os avisos chegam com o app aberto ou em segundo plano. Com o app fechado não chega nada."],
+      ["Como recebo avisos?", "Em Perfil, ligue Curtidas, para saber quando curtirem uma foto sua, e Novas publicações, para saber quando alguém postar, e permita as notificações. Os avisos aparecem no celular, fora do app, como qualquer notificação, mesmo com o app fechado."],
+      ["O que é a bolinha em Meus cliques?", "Quando chegam curtidas novas nas suas publicações, aparece uma bolinha dourada em Meus cliques. Ela some assim que você abre essa aba (ou toca no aviso do celular). Dentro do app não aparece nenhum outro aviso na tela."],
       ["Onde vejo quantas curtidas recebi?", "Em Perfil, no topo, aparecem o número de publicações e o total de curtidas recebidas."],
     ],
   },
@@ -63,7 +65,9 @@ const sections = [
       ["A câmera abre devagar.", "Na primeira vez ela demora um pouco mais. Boa luz e internet ajudam. Se ficar travada, feche a câmera e abra de novo."],
       ["Não consigo publicar.", "Veja se está com internet. Se der erro, toque em tentar de novo: a foto continua guardada e não se perde. Você também pode usar Salvar sem publicar e publicar mais tarde."],
       ["Publiquei, mas não vejo no feed.", "Volte para a aba Feed. Se ainda não aparecer, feche e abra o app. Também confira em Meus cliques."],
-      ["Os avisos não chegam.", "Em Perfil, confira se os botões estão ligados e se o navegador deixou as notificações. No iPhone, os avisos do sistema só funcionam se o app estiver adicionado à tela inicial."],
+      ["Os avisos não chegam.", "Em Perfil, confira se os botões estão ligados e se o navegador deixou as notificações. No iPhone, os avisos só funcionam se o app estiver adicionado à tela inicial."],
+      ["O app não atualizou.", "Toque no botão de setas redondas no topo (ou em Atualizar o app agora, em Perfil). Ele busca a versão mais nova e recarrega. Uma bolinha dourada no botão avisa quando tem versão nova. Se mesmo assim nada mudar, feche o app por completo (deslize para fora na lista de apps) e abra de novo."],
+      ["Como coloco o app na tela inicial?", "No Android, toque em Adicionar à tela inicial no cartão que aparece ao entrar (ou no menu ⋮ do navegador). No iPhone, abra no Safari, toque em Compartilhar, depois em Adicionar à Tela de Início e em Adicionar. Assim o app abre em tela cheia e recebe os avisos."],
     ],
   },
 ];

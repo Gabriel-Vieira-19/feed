@@ -30,6 +30,8 @@ export class CameraStudio {
 
   get facing() { return this.session.facing; }
   get size() { return { width: this.stage.width, height: this.stage.height }; }
+  get torchSupported() { return this.session.torchSupported; }
+  setTorch(on) { return this.session.setTorch(on); }
   get supportsBoomerang() { return boomerangSupported(filtrosConfig.boomerang); }
 
   async start(facing = this.session.facing) {

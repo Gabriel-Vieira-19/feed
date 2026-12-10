@@ -1,18 +1,15 @@
-import { toast } from "../ui/toast.js";
 import { pushSupported, syncPush } from "./push.js";
 
 /*
-  Avisos do app. As preferências ficam neste aparelho e no servidor (para o push chegar com o app fechado).
-  Se o aparelho não suporta push, o app ainda avisa na tela enquanto está aberto, no máximo um aviso
-  por publicação a cada 5 minutos, para curtir e descurtir sem parar não encher a tela.
+  Avisos do app. As preferências ficam neste aparelho e no servidor.
+  Os avisos aparecem FORA do app, como notificação do celular (push). Dentro do app não aparece aviso nenhum:
+  só uma bolinha em "Meus cliques" quando chegam curtidas novas (feita em main.js).
 */
 
 const KEY = "feed_notify_prefs";
 const DEFAULTS = { likes: false, posts: false };
-const COOLDOWN_MS = 5 * 60 * 1000;
 
 let pushActive = false;
-const lastShown = new Map();
 
 export function getPrefs() {
   try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch { return { ...DEFAULTS }; }
@@ -37,7 +34,7 @@ export async function refreshPush(userId) {
 export async function setPref(kind, enabled, userId) {
   const prefs = getPrefs();
   if (enabled && systemSupported() && Notification.permission === "default") {
-    try { await Notification.requestPermission(); } catch { /* segue só com avisos na tela */ }
+    try { await Notification.requestPermission(); } catch { /* sem permissão: o aviso fica só na bolinha */ }
   }
   prefs[kind] = Boolean(enabled);
   savePrefs(prefs);
@@ -47,19 +44,28 @@ export async function setPref(kind, enabled, userId) {
   return { prefs, result };
 }
 
-/** Aviso dentro do app (quando o push não está ativo). key evita repetir o mesmo aviso. */
-export function notify(kind, title, body, key = `${kind}`) {
-  if (pushActive || !getPrefs()[kind] || document.hidden) return;
-  const now = Date.now();
-  if (now - (lastShown.get(key) || 0) < COOLDOWN_MS) return;
-  lastShown.set(key, now);
-  toast(`${title}: ${body}`);
-}
-
-/** Aviso push que chegou com o app aberto: o service worker repassa e mostramos na tela. */
-export function listenForPush() {
+/**
+ * Recados do service worker, sem nada na tela:
+ *   { type: "push", kind }       chegou um aviso (o app só atualiza o feed e a bolinha)
+ *   { type: "open-tab", tab }    a pessoa tocou no aviso do celular (abre a aba certa)
+ */
+export function listenForPush({ onPush = () => {}, onOpenTab = () => {} } = {}) {
   if (!("serviceWorker" in navigator)) return;
   navigator.serviceWorker.addEventListener("message", event => {
-    if (event.data?.type === "push") toast(`${event.data.title}: ${event.data.body}`);
+    const data = event.data || {};
+    if (data.type === "push") onPush(data.kind);
+    else if (data.type === "open-tab") onOpenTab(data.tab);
   });
+}
+
+/** Tira da bandeja do celular os avisos já vistos: "likes" ou "posts". */
+export async function clearNotifications(kind) {
+  try {
+    const registration = await navigator.serviceWorker?.getRegistration();
+    const list = (await registration?.getNotifications?.()) || [];
+    for (const item of list) {
+      const tag = String(item.tag || "");
+      if ((kind === "likes" && tag.startsWith("likes")) || (kind === "posts" && tag === "posts")) item.close();
+    }
+  } catch { /* sem acesso às notificações */ }
 }

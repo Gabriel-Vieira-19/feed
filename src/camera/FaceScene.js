@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { callBackground, callMetrics, callOverlay, circleSticker, featherFace, loadFirstImage, pipFrame } from "./stickers.js";
+import { PIP_PAD, callBackground, callMetrics, callOverlay, circleSticker, featherFace, loadFirstImage, pipFrame } from "./stickers.js";
 
 /*
   Efeitos feitos com o rosto do aniversariante.
@@ -77,6 +77,8 @@ export class FaceScene {
     this.textures = [];
     this.effect = null;
     this.pip = null;
+    this.callImage = null;
+    this.callAspect = 0;
   }
 
   #sprite(texture, { opacity = 1, order = 1, back = false } = {}) {
@@ -146,9 +148,8 @@ export class FaceScene {
       this.textures.push(texture);
       this.#sprite(texture, { opacity: o.opacity ?? 0.72, order: 2 });
     } else if (effect.kind === "call") {
-      // Tudo é refeito em #layoutStatic para o tamanho exato do quadro: fundo, camada de interface e janelinha.
+      // Tudo é refeito em #layoutStatic para o tamanho exato do quadro: fundo, menu da chamada e janelinha.
       this.callImage = image;
-      this.callOptions = { label: o.label || "Pedro", time: o.time || "00:18" };
       this.callAspect = 0;
       this.#sprite(null, { order: 0, back: true }).data = { role: "bg" };
       this.#sprite(null, { order: 2 }).data = { role: "overlay" };
@@ -187,7 +188,7 @@ export class FaceScene {
       const { mesh, data } = sprite;
       mesh.visible = true;
       if (data.role === "bg" || data.role === "overlay") { mesh.scale.set(A * 1.01, 1.01, 1); mesh.position.set(A / 2, 0.5, 0); }
-      else if (data.role === "pip") { mesh.scale.set(pipW, pipH, 1); mesh.position.set(pipX + pipW / 2, pipY + pipH / 2, 0); }
+      else if (data.role === "pip") { const grow = 1 + 2 * PIP_PAD; mesh.scale.set(pipW * grow, pipH * grow, 1); mesh.position.set(pipX + pipW / 2, pipY + pipH / 2, 0); }
     }
   }
 

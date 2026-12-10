@@ -108,98 +108,144 @@ function roundRect(ctx, x, y, w, h, r) {
 
 function stroke(ctx, color, width) { ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = "round"; ctx.lineJoin = "round"; }
 
-/** Fundo da chamada: o aniversariante ocupa a tela toda, como quem está do outro lado. */
+/**
+ * Desfoque barato que funciona em qualquer navegador (ctx.filter não existe no Safari):
+ * desenha a imagem minúscula e amplia em duas etapas, suavizando.
+ */
+function softFill(ctx, image, w, h) {
+  const step = (cw, ch, source, focusY) => {
+    const c = document.createElement("canvas");
+    c.width = cw; c.height = ch;
+    const g = c.getContext("2d");
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
+    if (focusY === undefined) g.drawImage(source, 0, 0, cw, ch);
+    else drawCover(g, source, 0, 0, cw, ch, focusY);
+    return c;
+  };
+  const tiny = step(16, Math.max(2, Math.round(16 * h / w)), image, 0.4);
+  const mid = step(96, Math.max(2, Math.round(96 * h / w)), tiny);
+  ctx.save();
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(mid, 0, 0, w, h);
+  ctx.restore();
+}
+
+/**
+ * Fundo da chamada: a imagem do aniversariante na tela toda, como quem está do outro lado da linha.
+ * Foto em pé (ou quase): preenche a tela. Imagem quadrada/redonda (como o avatar): aparece INTEIRA, sem zoom,
+ * sobre um fundo suave feito da própria imagem — nunca uma faixa de outra cor.
+ */
 export function callBackground(image, aspect = 9 / 16) {
   const h = 1280, w = Math.round(h * aspect);
   const canvas = document.createElement("canvas");
   canvas.width = w; canvas.height = h;
   const ctx = canvas.getContext("2d");
-  // Base na cor da própria foto: se algum canto for transparente, não aparece faixa de outra cor.
+
   const [r, g, b] = averageColor(image).map(Math.round);
   const grad = ctx.createLinearGradient(0, 0, 0, h);
   grad.addColorStop(0, `rgb(${r},${g},${b})`);
-  grad.addColorStop(1, `rgb(${Math.round(r * 0.55)},${Math.round(g * 0.55)},${Math.round(b * 0.55)})`);
+  grad.addColorStop(1, `rgb(${Math.round(r * 0.5)},${Math.round(g * 0.5)},${Math.round(b * 0.5)})`);
   ctx.fillStyle = grad; ctx.fillRect(0, 0, w, h);
-  // A foto sempre cobre a tela inteira (como a imagem do outro lado numa chamada), com o rosto mais para cima.
-  drawCover(ctx, image, 0, 0, w, h, 0.3);
+
+  const imageAspect = image.width / image.height;
+  const keeps = Math.min(aspect / imageAspect, imageAspect / aspect); // quanto da imagem sobra no "cover"
+  if (keeps >= 0.7) {
+    drawCover(ctx, image, 0, 0, w, h, 0.3);
+  } else {
+    softFill(ctx, image, w, h);
+    ctx.fillStyle = "rgba(0,0,0,.18)"; ctx.fillRect(0, 0, w, h);
+    const scale = Math.min(w / image.width, h / image.height);
+    const dw = image.width * scale, dh = image.height * scale;
+    const top = Math.max(0, Math.min(h - dh, h * 0.42 - dh / 2));
+    ctx.drawImage(image, (w - dw) / 2, top, dw, dh);
+  }
   return canvasTexture(canvas);
 }
 
 /**
- * Controles da chamada (modelo do FaceTime): três botões redondos no rodapé, sem painel —
- * virar câmera (branco), encerrar (vermelho) e silenciar (branco). Imagem do tamanho exato do quadro,
- * transparente fora dos botões. Desenhada em unidades de uma tela de 415 px de largura (u = W / 415).
+ * Menu da chamada, como o do WhatsApp: folha escura no rodapé, com a alça em cima e os botões
+ * vídeo, microfone, mais opções e o encerrar vermelho. Imagem do tamanho exato do quadro (transparente
+ * fora do menu), desenhada em unidades de uma tela de 360 px de largura (u = W / 360), ancorada embaixo.
  */
 export function callOverlay(aspect) {
-  const H = 1280, W = Math.round(H * aspect), u = W / 415;
+  const H = 1280, W = Math.round(H * aspect), u = W / 360;
   const canvas = document.createElement("canvas");
   canvas.width = W; canvas.height = H;
   const ctx = canvas.getContext("2d");
-  const d = 72 * u, cy = H - 87 * u, cx = [W / 2 - 98 * u, W / 2, W / 2 + 98 * u];
+  const sheetH = 112 * u, top = H - sheetH, r = 22 * u;
 
-  const disc = (x, color) => {
-    ctx.save(); ctx.shadowColor = "rgba(0,0,0,.25)"; ctx.shadowBlur = 14 * u; ctx.shadowOffsetY = 3 * u;
-    ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, cy, d / 2, 0, Math.PI * 2); ctx.fill(); ctx.restore();
-  };
-  const line = (color, w) => { ctx.strokeStyle = color; ctx.lineWidth = w * u; ctx.lineCap = "round"; ctx.lineJoin = "round"; };
-  const dark = "#303034";
-
-  // 1) virar câmera: câmera fotográfica com duas setas girando
-  disc(cx[0], "rgba(255,255,255,.96)"); line(dark, 2.6);
-  const x0 = cx[0];
+  ctx.fillStyle = "rgba(24,26,29,.97)";
   ctx.beginPath();
-  ctx.moveTo(x0 - 18 * u, cy - 9 * u); ctx.lineTo(x0 - 9 * u, cy - 9 * u); ctx.lineTo(x0 - 6.5 * u, cy - 14 * u);
-  ctx.lineTo(x0 + 6.5 * u, cy - 14 * u); ctx.lineTo(x0 + 9 * u, cy - 9 * u); ctx.lineTo(x0 + 18 * u, cy - 9 * u);
-  ctx.arcTo(x0 + 21 * u, cy - 9 * u, x0 + 21 * u, cy - 6 * u, 3 * u); ctx.lineTo(x0 + 21 * u, cy + 12 * u);
-  ctx.arcTo(x0 + 21 * u, cy + 15 * u, x0 + 18 * u, cy + 15 * u, 3 * u); ctx.lineTo(x0 - 18 * u, cy + 15 * u);
-  ctx.arcTo(x0 - 21 * u, cy + 15 * u, x0 - 21 * u, cy + 12 * u, 3 * u); ctx.lineTo(x0 - 21 * u, cy - 6 * u);
-  ctx.arcTo(x0 - 21 * u, cy - 9 * u, x0 - 18 * u, cy - 9 * u, 3 * u); ctx.closePath(); ctx.stroke();
-  line(dark, 2.2);
-  ctx.beginPath(); ctx.arc(x0, cy + 3 * u, 7.5 * u, Math.PI * 1.05, Math.PI * 1.85); ctx.stroke();
-  ctx.beginPath(); ctx.arc(x0, cy + 3 * u, 7.5 * u, Math.PI * 0.05, Math.PI * 0.85); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(x0 + 7.3 * u, cy - 3.5 * u); ctx.lineTo(x0 + 7.3 * u, cy - 0.5 * u); ctx.lineTo(x0 + 4.5 * u, cy - 0.5 * u); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(x0 - 7.3 * u, cy + 9.5 * u); ctx.lineTo(x0 - 7.3 * u, cy + 6.5 * u); ctx.lineTo(x0 - 4.5 * u, cy + 6.5 * u); ctx.stroke();
+  ctx.moveTo(0, H); ctx.lineTo(0, top + r); ctx.arcTo(0, top, r, top, r);
+  ctx.lineTo(W - r, top); ctx.arcTo(W, top, W, top + r, r); ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = "rgba(255,255,255,.28)"; roundRect(ctx, W / 2 - 18 * u, top + 8 * u, 36 * u, 4 * u, 2 * u); ctx.fill();
 
-  // 2) encerrar: círculo vermelho com o fone desligando (ícone "call end" do Material Design, Apache-2.0)
-  disc(cx[1], "#ee3d33");
+  const d = 48 * u, pillW = 82 * u, gap = 16 * u, cy = top + 62 * u;
+  const total = 3 * d + pillW + 3 * gap;
+  let x = (W - total) / 2;
+  const cx = [];
+  for (let i = 0; i < 3; i += 1) { cx.push(x + d / 2); x += d + gap; }
+  const pillX = x;
+
+  const disc = c => { ctx.fillStyle = "rgb(46,48,52)"; ctx.beginPath(); ctx.arc(c, cy, d / 2, 0, Math.PI * 2); ctx.fill(); };
+  const line = w => { ctx.strokeStyle = "#fff"; ctx.lineWidth = w * u; ctx.lineCap = "round"; ctx.lineJoin = "round"; };
+
+  // 1) vídeo
+  disc(cx[0]); line(2);
+  roundRect(ctx, cx[0] - 12 * u, cy - 7.5 * u, 15 * u, 15 * u, 3.5 * u); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx[0] + 3.5 * u, cy - 2.5 * u); ctx.lineTo(cx[0] + 11 * u, cy - 6.5 * u); ctx.lineTo(cx[0] + 11 * u, cy + 6.5 * u); ctx.lineTo(cx[0] + 3.5 * u, cy + 2.5 * u); ctx.stroke();
+  // 2) microfone
+  disc(cx[1]); line(2);
+  roundRect(ctx, cx[1] - 4 * u, cy - 11.5 * u, 8 * u, 15 * u, 4 * u); ctx.stroke();
+  ctx.beginPath(); ctx.arc(cx[1], cy - 1 * u, 9 * u, 0.12 * Math.PI, 0.88 * Math.PI); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx[1], cy + 8 * u); ctx.lineTo(cx[1], cy + 12 * u); ctx.stroke();
+  // 3) mais opções
+  disc(cx[2]); ctx.fillStyle = "#fff";
+  for (const dx of [-8.5, 0, 8.5]) { ctx.beginPath(); ctx.arc(cx[2] + dx * u, cy, 2.1 * u, 0, Math.PI * 2); ctx.fill(); }
+  // 4) encerrar: pílula vermelha com o fone desligando (ícone "call end" do Material Design, Apache-2.0)
+  ctx.fillStyle = "#e0372f"; roundRect(ctx, pillX, cy - d / 2, pillW, d, d / 2); ctx.fill();
   ctx.save();
-  const k = 1.55 * u;
-  ctx.translate(cx[1] - 12 * k, cy - 12 * k);
+  const k = 1.05 * u;
+  ctx.translate(pillX + pillW / 2 - 12 * k, cy - 12 * k);
   ctx.scale(k, k);
   ctx.fillStyle = "#fff";
   ctx.fill(new Path2D("M12 9c-1.6 0-3.15.25-4.6.72v3.1c0 .39-.23.74-.56.9-.98.49-1.87 1.12-2.66 1.85-.18.18-.43.28-.7.28-.28 0-.53-.11-.71-.29L.29 13.08a.956.956 0 0 1-.29-.7c0-.28.11-.53.29-.71C3.34 8.78 7.46 7 12 7s8.66 1.78 11.71 4.67c.18.18.29.43.29.71 0 .28-.11.53-.29.71l-2.48 2.48c-.18.18-.43.29-.71.29-.27 0-.52-.11-.7-.28a11.27 11.27 0 0 0-2.67-1.85.996.996 0 0 1-.56-.9v-3.1C15.15 9.25 13.6 9 12 9z"));
   ctx.restore();
-
-  // 3) silenciar: microfone riscado
-  disc(cx[2], "rgba(255,255,255,.96)"); line(dark, 2.6);
-  const mx = cx[2];
-  roundRect(ctx, mx - 5.5 * u, cy - 17 * u, 11 * u, 20 * u, 5.5 * u); ctx.stroke();
-  ctx.beginPath(); ctx.arc(mx, cy - 3 * u, 11.5 * u, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(mx, cy + 8.5 * u); ctx.lineTo(mx, cy + 14 * u); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(mx - 15 * u, cy - 18 * u); ctx.lineTo(mx + 15 * u, cy + 16 * u); ctx.stroke();
   return canvasTexture(canvas);
 }
 
 /**
- * Medidas da chamada (unidades da cena: altura = 1, largura = aspecto), tiradas do modelo:
- * janelinha pequena no canto de cima à esquerda, com cantos bem arredondados.
+ * Medidas da chamada (unidades da cena: altura = 1, largura = aspecto). A janelinha da câmera fica no canto de
+ * cima à esquerda, como no modelo: 25% da largura e a mesma proporção da tela (a imagem não estica).
  */
 export function callMetrics(aspect) {
+  const margin = aspect * 0.035;
   const pipW = aspect * 0.255;
-  const pipH = 0.249;
-  const pipX = aspect * 0.024;
-  const pipY = 1 - 0.078 - pipH;
-  return { pipW, pipH, pipX, pipY };
+  const pipH = 0.255;
+  return { pipW, pipH, pipX: margin, pipY: 1 - margin - pipH };
 }
 
-/** Contorno arredondado da janelinha com a câmera de quem está gravando. */
+/** Folga em volta da janelinha (fração da altura dela) reservada para a sombra: a imagem é maior que a janelinha. */
+export const PIP_PAD = 0.05;
+
+/** Contorno fino e sombra suave da janelinha com a câmera de quem está gravando (o vídeo aparece dentro dela). */
 export function pipFrame(aspect, radius, size = 512) {
+  const f = 1 + 2 * PIP_PAD;
   const w = size; const h = Math.round(size / aspect);
   const canvas = document.createElement("canvas");
   canvas.width = w; canvas.height = h;
   const ctx = canvas.getContext("2d");
-  stroke(ctx, "rgba(255,255,255,.22)", 2);
-  roundRect(ctx, 2, 2, w - 4, h - 4, radius * h);
-  ctx.stroke();
+  const iw = w / f, ih = h / f, x = (w - iw) / 2, y = (h - ih) / 2, r = radius * ih;
+  // sombra: preenche o retângulo com sombra e depois apaga o miolo, sobrando só o brilho escuro em volta
+  ctx.save();
+  ctx.shadowColor = "rgba(0,0,0,.4)"; ctx.shadowBlur = ih * 0.045; ctx.shadowOffsetY = ih * 0.008;
+  ctx.fillStyle = "#000"; roundRect(ctx, x, y, iw, ih, r); ctx.fill();
+  ctx.restore();
+  ctx.save();
+  ctx.globalCompositeOperation = "destination-out";
+  ctx.fillStyle = "#000"; roundRect(ctx, x, y, iw, ih, r); ctx.fill();
+  ctx.restore();
+  stroke(ctx, "rgba(255,255,255,.32)", Math.max(2, ih * 0.006));
+  roundRect(ctx, x + 1, y + 1, iw - 2, ih - 2, r); ctx.stroke();
   return canvasTexture(canvas);
 }

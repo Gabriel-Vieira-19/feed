@@ -45,10 +45,14 @@ export async function openCamera({ restore = null, onPublished = () => {}, onSav
     </div>
     <div class="studio-top">
       <button class="round-btn glass" type="button" data-act="close" aria-label="Fechar câmera">${icons.close}</button>
-      <button class="round-btn glass" type="button" data-act="flip" aria-label="Virar câmera">${icons.flip}</button>
+      <div class="studio-actions">
+        <button class="round-btn glass" type="button" data-act="flash" aria-label="Flash" aria-pressed="false" hidden>${icons.bolt}</button>
+        <button class="round-btn glass" type="button" data-act="flip" aria-label="Virar câmera">${icons.flip}</button>
+      </div>
     </div>
     <div class="studio-rail" data-rail></div>
-    <div class="studio-bottom" data-bottom></div>`;
+    <div class="studio-bottom" data-bottom></div>
+    <div class="screen-flash" data-screenflash aria-hidden="true"></div>`;
   document.body.appendChild(root);
   document.documentElement.style.overflow = "hidden";
 
@@ -61,6 +65,8 @@ export async function openCamera({ restore = null, onPublished = () => {}, onSav
   const bottom = root.querySelector("[data-bottom]");
   const rail = root.querySelector("[data-rail]");
   const flipButton = root.querySelector('[data-act="flip"]');
+  const flashButton = root.querySelector('[data-act="flash"]');
+  const screenFlash = root.querySelector("[data-screenflash]");
 
   let studio = null;
   let closed = false;
@@ -70,6 +76,48 @@ export async function openCamera({ restore = null, onPublished = () => {}, onSav
   let capture = null; // { blob, mediaType, uploadGroupId, durationMs, width, height }
   let reviewUrl = null;
   let videoSize = { width: 9, height: 16 };
+
+  /* ---------- flash ---------- */
+  // Câmera de trás: a lanterna acende só na hora do clique (onde o aparelho deixa).
+  // Câmera da frente: a tela acende em branco na foto, e vira um "anel de luz" enquanto grava o boomerang.
+  const FLASH_KEY = "feed_flash_on";
+  const FLASH_HINT_KEY = "feed_flash_hint";
+  const store = {
+    get: key => { try { return localStorage.getItem(key); } catch { return null; } },
+    set: (key, value) => { try { localStorage.setItem(key, value); } catch { /* sem armazenamento */ } },
+  };
+  let flashOn = store.get(FLASH_KEY) === "1";
+  let topVisible = true;
+  const flashAvailable = () => Boolean(studio) && (studio.facing === "user" || studio.torchSupported);
+  const refreshFlashButton = () => {
+    flashButton.hidden = !topVisible || !flashAvailable();
+    flashButton.setAttribute("aria-pressed", String(flashOn));
+    flashButton.setAttribute("aria-label", flashOn ? "Flash ligado" : "Flash desligado");
+  };
+  const setTopButtons = visible => {
+    topVisible = visible;
+    flipButton.hidden = !visible;
+    refreshFlashButton();
+  };
+  /**
+   * Acende a luz para o clique e devolve a função que apaga. Sem flash ligado (ou sem como acender) não faz nada.
+   * kind: "photo" (tela toda em branco por instantes) ou "video" (anel de luz com a prévia visível).
+   */
+  async function lightUp(kind) {
+    if (!flashOn || !flashAvailable()) return { off: async () => {}, screen: false };
+    if (studio.facing === "user") {
+      if (kind === "photo") screenFlash.classList.add("is-on");
+      else root.classList.add("is-ringlight");
+      await new Promise(resolve => setTimeout(resolve, kind === "photo" ? 420 : 300)); // a câmera ajusta a exposição
+      return {
+        screen: kind === "photo",
+        off: async () => { screenFlash.classList.remove("is-on"); root.classList.remove("is-ringlight"); },
+      };
+    }
+    const ok = await studio.setTorch(true);
+    if (ok) await new Promise(resolve => setTimeout(resolve, 380));
+    return { screen: false, off: async () => { if (ok) await studio.setTorch(false); } };
+  }
 
   const showNote = text => {
     note.textContent = text;
@@ -86,22 +134,22 @@ export async function openCamera({ restore = null, onPublished = () => {}, onSav
     stageEl.style.width = `${Math.floor(videoSize.width * scale)}px`;
     stageEl.style.height = `${Math.floor(videoSize.height * scale)}px`;
   }
-  const onResize = () => layoutStage();
-  // O painel de baixo muda de altura (abas, listas); o palco acompanha para nunca empurrar os botões para fora.
-  let resizeObserver = null;
-  if ("ResizeObserver" in window) {
-    resizeObserver = new ResizeObserver(() => layoutStage());
-    resizeObserver.observe(wrap);
-  }
-  // A câmera fica entre o topo e os controles: nada de botão ou lista por cima da imagem e dos efeitos.
+  // A câmera fica ENTRE o topo e os controles: nada de botão ou painel por cima da imagem e dos efeitos.
+  // Sempre que o topo ou o painel de baixo mudam de altura (abas, listas, revisão), o palco se recalcula.
   const topEl = root.querySelector(".studio-top");
   const syncInsets = () => {
     root.style.setProperty("--top-h", `${topEl.offsetHeight}px`);
     root.style.setProperty("--bottom-h", `${bottom.offsetHeight}px`);
     layoutStage();
   };
-  if (resizeObserver) { resizeObserver.observe(topEl); resizeObserver.observe(bottom); }
-  syncInsets();
+  const onResize = () => syncInsets();
+  let resizeObserver = null;
+  if ("ResizeObserver" in window) {
+    resizeObserver = new ResizeObserver(syncInsets);
+    resizeObserver.observe(wrap);
+    resizeObserver.observe(topEl);
+    resizeObserver.observe(bottom);
+  }
   window.visualViewport?.addEventListener("resize", onResize);
   window.addEventListener("resize", onResize);
   window.addEventListener("orientationchange", onResize);
@@ -231,19 +279,28 @@ export async function openCamera({ restore = null, onPublished = () => {}, onSav
     busy = true;
     const shutter = bottom.querySelector('[data-act="shoot"]');
     shutter.disabled = true;
+    let light = { off: async () => {}, screen: false };
     try {
       if (mode === "photo") {
-        flash();
+        light = await lightUp("photo");
+        if (!light.screen) flash();
         const shot = await studio.capturePhoto();
+        await light.off(); // apaga logo depois do clique
         capture = { blob: shot.blob, mediaType: "photo", uploadGroupId: uuid(), width: shot.width, height: shot.height };
       } else {
         showNote("Mexa! Gravando…");
         recBar.style.width = "0";
+        light = await lightUp("video");
         // A barra enche junto com a gravação (a parte que será repetida). Depois, só monta o vai-e-volta.
         const result = await studio.recordBoomerang(progress => {
           if (progress.phase === "capture") recBar.style.width = `${Math.round(progress.value * 100)}%`;
-          else { showNote("Montando o boomerang…"); recBar.classList.add("is-busy"); }
+          else {
+            light.off(); // acabou de gravar: apaga a luz
+            light = { off: async () => {}, screen: false };
+            showNote("Montando o boomerang…"); recBar.classList.add("is-busy");
+          }
         });
+        await light.off();
         recBar.classList.remove("is-busy");
         capture = { blob: result.blob, mediaType: "boomerang", uploadGroupId: uuid(), durationMs: result.durationMs, width: result.width, height: result.height };
       }
@@ -260,6 +317,7 @@ export async function openCamera({ restore = null, onPublished = () => {}, onSav
       showReview();
     } catch (error) {
       console.error(error);
+      await light.off();
       showNote("");
       recBar.style.width = "0";
       toast(error.message || "Não foi possível registrar. Tente de novo.", "error", 5000);
@@ -289,7 +347,7 @@ export async function openCamera({ restore = null, onPublished = () => {}, onSav
       reviewVideo.muted = true;
       reviewVideo.play?.().catch(() => {});
     }
-    flipButton.hidden = true;
+    setTopButtons(false);
     rail.hidden = true;
 
     bottom.innerHTML = `
@@ -315,7 +373,7 @@ export async function openCamera({ restore = null, onPublished = () => {}, onSav
     if (reviewUrl) URL.revokeObjectURL(reviewUrl);
     reviewUrl = null;
     stageEl.querySelectorAll("[data-review]").forEach(el => el.remove());
-    flipButton.hidden = false;
+    setTopButtons(true);
     canvas.style.visibility = "";
     if (!studio?.isOpen) {
       await startCamera();
@@ -411,12 +469,27 @@ export async function openCamera({ restore = null, onPublished = () => {}, onSav
       showNote("");
       layoutStage();
       renderControls();
+      refreshFlashButton();
     } catch (error) {
       console.error(error);
       showNote("");
       renderCameraFallback(error);
     }
   }
+
+  flashButton.addEventListener("click", () => {
+    if (busy) return;
+    flashOn = !flashOn;
+    store.set(FLASH_KEY, flashOn ? "1" : "0");
+    refreshFlashButton();
+    if (flashOn && !store.get(FLASH_HINT_KEY)) {
+      store.set(FLASH_HINT_KEY, "1");
+      showNote(studio?.facing === "user"
+        ? "Flash ligado: a tela acende na hora da foto."
+        : "Flash ligado: a lanterna acende na hora da foto.");
+      setTimeout(() => !busy && showNote(""), 2600);
+    }
+  });
 
   flipButton.addEventListener("click", async () => {
     if (!studio || busy) return;
@@ -427,13 +500,14 @@ export async function openCamera({ restore = null, onPublished = () => {}, onSav
       toast(error.message || "Não foi possível virar a câmera.", "error");
     } finally {
       busy = false;
+      refreshFlashButton(); // a lanterna só existe na câmera de trás de alguns aparelhos
     }
   });
 
   /* Se a câmera não abrir (permissão negada, navegador sem suporte), ainda dá para publicar
      uma foto tirada com o app de câmera do celular, só que sem filtros e efeitos. */
   function renderCameraFallback(error) {
-    flipButton.hidden = true;
+    setTopButtons(false);
     rail.hidden = true;
     if (pick) {
       bottom.innerHTML = `
@@ -461,7 +535,7 @@ export async function openCamera({ restore = null, onPublished = () => {}, onSav
       if (!file.type.startsWith("image/")) return toast("Escolha uma imagem.", "error");
       capture = { blob: file, mediaType: "photo", uploadGroupId: uuid() };
       savePendingCapture(file, { mediaType: "photo", uploadGroupId: capture.uploadGroupId }).catch(() => {});
-      flipButton.hidden = true;
+      setTopButtons(false);
       showReview();
     });
   }
