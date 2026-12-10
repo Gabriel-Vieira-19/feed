@@ -255,7 +255,7 @@ function startApp(profile) {
   setTimeout(() => { runFirstTime(); offerInstallLater(); }, 900);
 
   // Baixa a câmera (Three.js etc.) em segundo plano para ela abrir rápido quando a pessoa tocar.
-  const prefetch = () => import("./camera/CameraStudio.js").catch(() => {});
+  const prefetch = () => { import("./views/camera.js").catch(() => {}); import("./camera/CameraStudio.js").catch(() => {}); };
   if ("requestIdleCallback" in window) window.requestIdleCallback(prefetch, { timeout: 4000 });
   else setTimeout(prefetch, 2500);
 

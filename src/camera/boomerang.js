@@ -53,27 +53,18 @@ export async function recordBoomerang({ source, renderNow, settings, onProgress 
   grabCtx.imageSmoothingQuality = "high";
 
   const frames = [];
+  const out = document.createElement("canvas");
+  out.width = width;
+  out.height = height;
+  const outCtx = out.getContext("2d", { alpha: false });
+  let stream = null;
   try {
-    for (let i = 0; i < settings.frames; i += 1) {
-      const started = performance.now();
-      renderNow();
-      grabCtx.drawImage(source, 0, 0, width, height);
-      frames.push(await snapshot(grab));
-      onProgress?.({ phase: "capture", value: (i + 1) / settings.frames });
-      await sleep(interval - (performance.now() - started));
-    }
-
-    // ida: 0..n-1   volta: n-2..1
-    const indices = frames.map((_, index) => index);
-    const order = [...indices, ...indices.slice(1, -1).reverse()];
-
-    const out = document.createElement("canvas");
-    out.width = width;
-    out.height = height;
-    const outCtx = out.getContext("2d", { alpha: false });
-    outCtx.drawImage(frames[0], 0, 0);
-
-    const stream = out.captureStream(settings.fps);
+    // Gravamos JÁ durante a captura (a ida), e depois só acrescentamos a volta: o tempo de espera
+    // depois do clique cai de ida+volta para só a volta.
+    renderNow();
+    grabCtx.drawImage(source, 0, 0, width, height);
+    outCtx.drawImage(grab, 0, 0);
+    stream = out.captureStream(settings.fps);
     const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: settings.videoBitsPerSecond });
     const chunks = [];
     recorder.ondataavailable = event => {
@@ -83,12 +74,22 @@ export async function recordBoomerang({ source, renderNow, settings, onProgress 
       recorder.onstop = resolve;
       recorder.onerror = event => reject(event.error || new Error("Falha ao gravar o boomerang."));
     });
-
     recorder.start();
-    for (let i = 0; i < order.length; i += 1) {
+
+    for (let i = 0; i < settings.frames; i += 1) {
       const started = performance.now();
-      outCtx.drawImage(frames[order[i]], 0, 0);
-      onProgress?.({ phase: "encode", value: (i + 1) / order.length });
+      if (i > 0) { renderNow(); grabCtx.drawImage(source, 0, 0, width, height); outCtx.drawImage(grab, 0, 0); }
+      frames.push(await snapshot(grab));
+      onProgress?.({ phase: "capture", value: (i + 1) / settings.frames });
+      await sleep(interval - (performance.now() - started));
+    }
+
+    // volta: n-2..1 (a ida já foi gravada)
+    const back = frames.map((_, index) => index).slice(1, -1).reverse();
+    for (let i = 0; i < back.length; i += 1) {
+      const started = performance.now();
+      outCtx.drawImage(frames[back[i]], 0, 0);
+      onProgress?.({ phase: "encode", value: (i + 1) / back.length });
       await sleep(interval - (performance.now() - started));
     }
     await sleep(interval); // segura o último quadro para o encoder fechar o vídeo
@@ -99,8 +100,9 @@ export async function recordBoomerang({ source, renderNow, settings, onProgress 
     const baseType = String(recorder.mimeType || mimeType).split(";")[0] || "video/mp4";
     const blob = new Blob(chunks, { type: baseType });
     if (!blob.size) throw new Error("O boomerang saiu vazio. Tente de novo.");
-    return { blob, durationMs: Math.round(order.length * interval), width, height };
+    return { blob, durationMs: Math.round((frames.length + back.length) * interval), width, height };
   } finally {
+    stream?.getTracks().forEach(track => track.stop());
     for (const frame of frames) frame.close?.();
   }
 }

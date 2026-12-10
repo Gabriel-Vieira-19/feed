@@ -119,7 +119,7 @@ export class FaceScene {
     const o = effect.options || {};
 
     if (effect.kind === "tattoo" || effect.kind === "cheeks") {
-      const texture = o.cutout ? cutoutSticker(image) : circleSticker(image, { soft: true });
+      const texture = o.cutout ? cutoutSticker(image, { radius: o.radius }) : circleSticker(image, { soft: true });
       this.textures.push(texture);
       const list = effect.kind === "cheeks" ? [[50, 0.3, -10], [280, 0.3, 10]] : TATTOO_POINTS;
       list.forEach(([point, size, angle], i) => {
@@ -217,7 +217,9 @@ export class FaceScene {
     const eyeA = pt(33); const eyeB = pt(263);
     const width = left.distanceTo(right);
     const height = top.distanceTo(chin);
-    const roll = Math.atan2(eyeB.y - eyeA.y, eyeB.x - eyeA.x);
+    // Com a prévia espelhada o olho "B" fica à esquerda na tela: ordena pela posição para o giro nunca virar 180°.
+    const [eyeL, eyeR] = eyeA.x <= eyeB.x ? [eyeA, eyeB] : [eyeB, eyeA];
+    const roll = Math.atan2(eyeR.y - eyeL.y, eyeR.x - eyeL.x);
     const next = { cx: (top.x + chin.x) / 2, cy: (top.y + chin.y) / 2, width, height, roll, pt };
     this.face = next;
     this.hasFace = true;

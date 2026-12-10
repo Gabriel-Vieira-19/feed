@@ -113,7 +113,7 @@ export class StageRenderer {
     this.renderer = new THREE.WebGLRenderer({
       canvas,
       alpha: true,
-      antialias: true,
+      antialias: false,
       preserveDrawingBuffer: true,
       powerPreference: "high-performance",
     });

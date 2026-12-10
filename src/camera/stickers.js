@@ -88,7 +88,7 @@ export function circleSticker(image, { border = "#ffffff", soft = false, size = 
  * Recorte sem fundo: a pessoa inteira (PNG com transparência) encaixada num quadrado, sem moldura nem círculo.
  * shadow: sombra suave que destaca o recorte (confete).
  */
-export function cutoutSticker(image, { size = 384, shadow = false } = {}) {
+export function cutoutSticker(image, { size = 384, shadow = false, radius = 0 } = {}) {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = size;
   const ctx = canvas.getContext("2d");
@@ -97,6 +97,8 @@ export function cutoutSticker(image, { size = 384, shadow = false } = {}) {
   const w = image.width * scale; const h = image.height * scale;
   if (shadow) { ctx.shadowColor = "rgba(0,0,0,.4)"; ctx.shadowBlur = size * 0.04; ctx.shadowOffsetY = size * 0.015; }
   ctx.imageSmoothingQuality = "high";
+  // radius (0..0.5 do menor lado): cantos da imagem arredondados.
+  if (radius > 0) { roundRect(ctx, (size - w) / 2, (size - h) / 2, w, h, Math.min(w, h) * radius); ctx.clip(); }
   ctx.drawImage(image, (size - w) / 2, (size - h) / 2, w, h);
   return canvasTexture(canvas);
 }

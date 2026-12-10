@@ -70,13 +70,14 @@ export class CameraSession {
 
   async #open(facing, portrait, simple = false) {
     if (simple) return navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: facing } } });
-    const long = 1920;
-    const short = 1080;
+    // 1280x720: abre bem mais rápido que 1080p e já é nítido para o feed.
+    const long = 1280;
+    const short = 720;
     const video = {
       facingMode: { ideal: facing },
       width: { ideal: portrait ? short : long },
       height: { ideal: portrait ? long : short },
-      frameRate: { ideal: 30, max: 60 },
+      frameRate: { ideal: 30, max: 30 },
     };
     return navigator.mediaDevices.getUserMedia({ audio: false, video });
   }
@@ -113,7 +114,7 @@ export class CameraSession {
         // Pedido exigente (1080x1920) pode demorar ou falhar em alguns aparelhos: com limite de tempo e plano B simples.
         stream = await Promise.race([
           this.#open(facing, wantsPortrait),
-          new Promise((_, reject) => setTimeout(() => reject(new CameraUnavailableError("timeout", "other")), 7000)),
+          new Promise((_, reject) => setTimeout(() => reject(new CameraUnavailableError("timeout", "other")), 4000)),
         ]);
       } catch (error) {
         if (error?.reason === "denied" || error?.name === "NotAllowedError") throw error;

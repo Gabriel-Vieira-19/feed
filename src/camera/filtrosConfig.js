@@ -24,9 +24,9 @@
 export const filtrosConfig = {
   render: {
     // Lado maior (em pixels) da imagem gerada. Celulares mais fracos usam o valor "low".
-    maxLongSide: 1920,
-    maxLongSideLow: 1280,
-    jpegQuality: 0.92,
+    maxLongSide: 1280,
+    maxLongSideLow: 1024,
+    jpegQuality: 0.9,
   },
 
   boomerang: {
@@ -100,7 +100,7 @@ export const filtrosConfig = {
     { id: "confete", label: "Confete", kind: "confetti", needsFace: false, image: "/effects/confete.png", options: { cutout: true, count: 14 }, thumb: "/effects/thumb-confete.png" },
     { id: "orbita", label: "Órbita", kind: "orbit", thumb: "/effects/thumb-orbita.svg" },
     { id: "gemeo", label: "Gêmeo", kind: "twin", image: "/effects/gemeo.png", options: { cutout: true, opacity: 0.8 }, thumb: "/effects/thumb-gemeo.png" },
-    { id: "bochechas", label: "Bochechas", kind: "cheeks", image: "/effects/bochechas.png", options: { cutout: true, opacity: 1, scale: 1.4 }, thumb: "/effects/thumb-bochechas.png" },
+    { id: "bochechas", label: "Bochechas", kind: "cheeks", image: "/effects/bochechas.png", options: { cutout: true, opacity: 1, scale: 1.1, radius: 0.16 }, thumb: "/effects/thumb-bochechas.png" },
     { id: "chamada", label: "Chamada", kind: "call", needsFace: false, image: "/effects/chamada.jpg", options: { label: "Pedro", time: "00:18" }, thumb: "/effects/thumb-chamada.jpg" },
   ],
 };
