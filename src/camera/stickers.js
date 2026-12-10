@@ -84,6 +84,38 @@ export function circleSticker(image, { border = "#ffffff", soft = false, size = 
   return canvasTexture(canvas);
 }
 
+/**
+ * Recorte sem fundo: a pessoa inteira (PNG com transparência) encaixada num quadrado, sem moldura nem círculo.
+ * shadow: sombra suave que destaca o recorte (confete).
+ */
+export function cutoutSticker(image, { size = 384, shadow = false } = {}) {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  const room = size * (shadow ? 0.88 : 0.96);
+  const scale = Math.min(room / image.width, room / image.height);
+  const w = image.width * scale; const h = image.height * scale;
+  if (shadow) { ctx.shadowColor = "rgba(0,0,0,.4)"; ctx.shadowBlur = size * 0.04; ctx.shadowOffsetY = size * 0.015; }
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(image, (size - w) / 2, (size - h) / 2, w, h);
+  return canvasTexture(canvas);
+}
+
+/**
+ * Gêmeo com recorte: o rosto sem fundo, no tamanho do rosto de quem está na câmera (proporção 1 : 1,18, a mesma do sprite).
+ * O "centro" do rosto fica um pouco abaixo do meio da imagem (por causa do cabelo), então ela desce um pouco.
+ */
+export function cutoutTwin(image, { size = 512 } = {}) {
+  const canvas = document.createElement("canvas");
+  canvas.width = size; canvas.height = Math.round(size * 1.18);
+  const ctx = canvas.getContext("2d");
+  const w = size * 0.74; const h = w * image.height / image.width;
+  const top = canvas.height / 2 - h * 0.55;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(image, (size - w) / 2, Math.max(0, top), w, h);
+  return canvasTexture(canvas);
+}
+
 /** Rosto grande com bordas esfumadas, para "vestir" o rosto de quem está na câmera. */
 export function featherFace(image, size = 512) {
   const canvas = document.createElement("canvas");

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { PIP_PAD, callBackground, callMetrics, callOverlay, circleSticker, featherFace, loadFirstImage, pipFrame } from "./stickers.js";
+import { PIP_PAD, callBackground, callMetrics, callOverlay, circleSticker, cutoutSticker, cutoutTwin, featherFace, loadFirstImage, pipFrame } from "./stickers.js";
 
 /*
   Efeitos feitos com o rosto do aniversariante.
@@ -44,7 +44,7 @@ export class FaceScene {
     this.effect = null;
     this.sprites = [];
     this.textures = [];
-    this.faceImage = null;
+    this.images = new Map(); // imagens já carregadas, por endereço
     this.token = 0;
     this.time = 0;
 
@@ -101,8 +101,11 @@ export class FaceScene {
     }
     let image;
     try {
-      image = this.faceImage || await loadFirstImage(this.config.birthdayFace);
-      this.faceImage = image;
+      // Cada efeito pode ter a sua própria foto (effect.image); sem ela vale a imagem padrão do aniversariante.
+      const sources = [effect.image, ...this.config.birthdayFace].filter(Boolean);
+      const key = sources.join("|");
+      image = this.images.get(key);
+      if (!image) { image = await loadFirstImage(sources); this.images.set(key, image); }
     } catch (error) {
       console.warn("Imagem do aniversariante indisponível:", error);
       return false;
@@ -116,7 +119,7 @@ export class FaceScene {
     const o = effect.options || {};
 
     if (effect.kind === "tattoo" || effect.kind === "cheeks") {
-      const texture = circleSticker(image, { soft: true });
+      const texture = o.cutout ? cutoutSticker(image) : circleSticker(image, { soft: true });
       this.textures.push(texture);
       const list = effect.kind === "cheeks" ? [[50, 0.3, -10], [280, 0.3, 10]] : TATTOO_POINTS;
       list.forEach(([point, size, angle], i) => {
@@ -124,10 +127,9 @@ export class FaceScene {
         sprite.data = { point, size: size * (o.scale ?? 1), angle: THREE.MathUtils.degToRad(angle) };
       });
     } else if (effect.kind === "confetti") {
-      const textures = [
-        circleSticker(image, { border: "#f5efdf" }),
-        circleSticker(image, { border: "#d8b36a" }),
-      ];
+      const textures = o.cutout
+        ? [cutoutSticker(image, { shadow: true }), cutoutSticker(image, { shadow: true })]
+        : [circleSticker(image, { border: "#f5efdf" }), circleSticker(image, { border: "#d8b36a" })];
       this.textures.push(...textures);
       const count = o.count ?? 16;
       for (let i = 0; i < count; i += 1) {
@@ -144,7 +146,7 @@ export class FaceScene {
         sprite.data = { angle: (i / count) * Math.PI * 2 };
       }
     } else if (effect.kind === "twin") {
-      const texture = featherFace(image);
+      const texture = o.cutout ? cutoutTwin(image) : featherFace(image);
       this.textures.push(texture);
       this.#sprite(texture, { opacity: o.opacity ?? 0.72, order: 2 });
     } else if (effect.kind === "call") {

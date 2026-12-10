@@ -14,7 +14,9 @@
     orbit    rostos girando em volta da cabeça
     twin     o rosto dele sobreposto ao seu (opacity em options)
     call     chamada de vídeo: o aniversariante na tela toda e a sua câmera na janelinha (needsFace: false; options.label = nome, options.time = tempo)
-  Opções (`options`): opacity, scale (tattoo), count (confetti/orbit), label e bar (call).
+  Opções (`options`): opacity, scale (tattoo/cheeks), count (confetti/orbit), label e bar (call),
+  cutout: true = usa a foto recortada (PNG sem fundo) como ela é, sem moldura redonda.
+  `image` (no efeito): foto própria do efeito; sem ela vale a imagem padrão do aniversariante.
   Novos tipos: adicione um bloco em src/camera/FaceScene.js (setEffect + tick).
   `thumb` é o ícone da lista.
 */
@@ -95,11 +97,11 @@ export const filtrosConfig = {
   effects: [
     { id: "none", label: "Sem efeito", thumb: null },
     { id: "tatuagem", label: "Tatuagem", kind: "tattoo", thumb: "/effects/thumb-tatuagem.svg" },
-    { id: "confete", label: "Confete", kind: "confetti", needsFace: false, thumb: "/effects/thumb-confete.svg" },
+    { id: "confete", label: "Confete", kind: "confetti", needsFace: false, image: "/effects/confete.png", options: { cutout: true, count: 14 }, thumb: "/effects/thumb-confete.png" },
     { id: "orbita", label: "Órbita", kind: "orbit", thumb: "/effects/thumb-orbita.svg" },
-    { id: "gemeo", label: "Gêmeo", kind: "twin", thumb: "/effects/thumb-gemeo.svg" },
-    { id: "bochechas", label: "Bochechas", kind: "cheeks", thumb: "/effects/thumb-bochechas.svg" },
-    { id: "chamada", label: "Chamada", kind: "call", needsFace: false, options: { label: "Pedro", time: "00:18" }, thumb: "/effects/thumb-chamada.svg" },
+    { id: "gemeo", label: "Gêmeo", kind: "twin", image: "/effects/gemeo.png", options: { cutout: true, opacity: 0.8 }, thumb: "/effects/thumb-gemeo.png" },
+    { id: "bochechas", label: "Bochechas", kind: "cheeks", image: "/effects/bochechas.png", options: { cutout: true, opacity: 1, scale: 1.4 }, thumb: "/effects/thumb-bochechas.png" },
+    { id: "chamada", label: "Chamada", kind: "call", needsFace: false, image: "/effects/chamada.jpg", options: { label: "Pedro", time: "00:18" }, thumb: "/effects/thumb-chamada.jpg" },
   ],
 };
 
