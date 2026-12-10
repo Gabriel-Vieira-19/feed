@@ -406,3 +406,7 @@ input[type="range"] { width: 100%; accent-color: var(--color-balada); min-height
 .tab { position: relative; }
 .tab-dot { position: absolute; top: .3rem; left: calc(50% + .55rem); width: .7rem; height: .7rem; border-radius: 50%; background: var(--color-balada); box-shadow: 0 0 0 2px var(--color-noite); animation: pop .35s ease-out; }
 .tab-dot[hidden] { display: none; }
+
+/* Rolagem infinita: o botão vira só um aviso discreto de carregamento (continua clicável como reserva). */
+.stream.is-auto [data-load-more] { opacity: .75; }
+.stream.is-auto [data-load-more].is-loading { pointer-events: none; opacity: .5; }

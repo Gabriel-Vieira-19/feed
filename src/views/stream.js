@@ -86,7 +86,18 @@ export class Stream {
       this.sort = event.target.value;
       this.load(true);
     });
-    root.querySelector("[data-load-more]").addEventListener("click", () => this.load(false));
+    this.moreButton = root.querySelector("[data-load-more]");
+    this.moreButton.addEventListener("click", () => { this.stalled = false; this.load(false); });
+
+    // Rolagem infinita, como no Instagram: ao chegar perto do fim, as publicações mais antigas entram sozinhas.
+    // O botão "Ver mais" só serve de reserva (sem suporte do navegador ou depois de uma falha de internet).
+    if ("IntersectionObserver" in window) {
+      this.moreBox.classList.add("is-auto");
+      this.sentinel = new IntersectionObserver(entries => {
+        if (entries.some(entry => entry.isIntersecting)) this.#autoMore();
+      }, { rootMargin: "1400px 0px" });
+      this.sentinel.observe(this.moreBox);
+    }
     this.list.addEventListener("click", event => this.#onClick(event));
 
     // Boomerangs só tocam quando aparecem na tela.
@@ -101,6 +112,18 @@ export class Stream {
     }
   }
 
+  #autoMore() {
+    if (this.done || this.loading || this.stalled || !this.loaded || this.moreBox.hidden) return;
+    this.load(false);
+  }
+
+  /** Depois de cada carga, reavalia: se o fim da lista ainda estiver perto da tela, já pede a próxima página. */
+  #recheckMore() {
+    if (!this.sentinel) return;
+    this.sentinel.unobserve(this.moreBox);
+    this.sentinel.observe(this.moreBox);
+  }
+
   async load(reset = false, silent = false) {
     if (reset && this.mode === "mine") this.loadDrafts();
     if (this.loading) {
@@ -109,6 +132,7 @@ export class Stream {
       return;
     }
     this.loading = true;
+    if (!reset && this.moreButton) { this.moreButton.classList.add("is-loading"); this.moreButton.textContent = "Carregando…"; }
     const wasDone = this.done;
     if (reset) {
       this.offset = 0;
@@ -128,19 +152,33 @@ export class Stream {
         this.photos = photos;
         this.liked = liked;
       } else {
-        this.photos = [...this.photos, ...photos];
+        // Só acrescenta as novas (não redesenha as que já estão na tela: sem piscar nem reiniciar vídeos).
+        const known = new Set(this.photos.map(photo => photo.id));
+        const fresh = photos.filter(photo => !known.has(photo.id));
+        const before = this.photos.length;
+        this.photos = [...this.photos, ...fresh];
         liked.forEach(id => this.liked.add(id));
+        this.offset += photos.length;
+        this.done = photos.length < config.feedPageSize;
+        this.loaded = true;
+        this.stalled = false;
+        if (before && fresh.length) this.#append(fresh); else this.#render();
+        return;
       }
       this.offset += photos.length;
       this.done = photos.length < config.feedPageSize;
       this.loaded = true;
+      this.stalled = false;
       this.#render();
     } catch (error) {
       console.error(error);
+      if (!reset) this.stalled = true; // evita ficar tentando em laço sem internet; o botão "Ver mais" tenta de novo
       if (!silent) toast(error.message || "Não foi possível carregar o feed.", "error");
       if (reset && !this.photos.length) this.#renderError();
     } finally {
       this.loading = false;
+      if (this.moreButton) { this.moreButton.classList.remove("is-loading"); this.moreButton.textContent = "Ver mais"; }
+      this.#recheckMore();
       if (this.queued) {
         const next = this.queued;
         this.queued = null;
@@ -233,6 +271,13 @@ export class Stream {
     }
     this.list.innerHTML = this.photos.map(photo => this.#item(photo)).join("");
     this.list.querySelectorAll("video").forEach(video => this.#prepareVideo(video));
+    this.moreBox.hidden = this.done;
+  }
+
+  #append(fresh) {
+    const start = this.list.children.length;
+    this.list.insertAdjacentHTML("beforeend", fresh.map(photo => this.#item(photo)).join(""));
+    [...this.list.children].slice(start).forEach(item => item.querySelectorAll("video").forEach(video => this.#prepareVideo(video)));
     this.moreBox.hidden = this.done;
   }
 
