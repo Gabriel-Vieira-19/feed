@@ -95,7 +95,7 @@
   background: color-mix(in srgb, var(--color-noite) 88%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
 }
 .brand { display: flex; align-items: center; gap: .55rem; min-width: 0; flex: 1 1 auto; }
-.brand-mark { flex: none; width: 2rem; height: 2rem; border-radius: 12px; background: url("/brand-mark.png") center / cover no-repeat, var(--color-palco); box-shadow: 0 4px 14px rgba(216,179,106,.28), inset 0 0 0 1px rgba(216,179,106,.25); position: relative; }
+.brand-mark { flex: none; width: 2.05rem; height: 2.5rem; background: url("/brand-mark.png") center / contain no-repeat; position: relative; filter: drop-shadow(0 3px 6px rgba(0,0,0,.35)); }
 .brand-text { display: grid; min-width: 0; line-height: 1.1; }
 .brand strong { font-family: var(--font-brand); font-weight: 700; font-style: italic; letter-spacing: -.01em; font-size: 1.3rem; background: linear-gradient(90deg, #f0dba3, var(--color-balada)); -webkit-background-clip: text; background-clip: text; color: transparent; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .brand-text span { color: var(--color-neblina); font-size: .78rem; letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
