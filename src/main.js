@@ -279,9 +279,16 @@ function startApp(profile) {
 /* ---------- inicialização ---------- */
 async function bootstrap() {
   if (new URLSearchParams(location.search).get("admin") === "drive") {
-    const { mountAdmin } = await import("./views/admin.js");
-    mountAdmin(app);
-    return;
+    // A administração é só para o navegador. Se o endereço dela cair no app da tela inicial (alguns aparelhos
+    // mandam links do site para o app instalado), o app NÃO abre a administração: limpa o endereço e segue no feed.
+    const installed = window.matchMedia?.("(display-mode: standalone)").matches || window.navigator.standalone === true;
+    if (!installed) {
+      const { mountAdmin } = await import("./views/admin.js");
+      mountAdmin(app);
+      return;
+    }
+    history.replaceState(null, "", "/");
+    setTimeout(() => toast("A administração abre só no navegador (Safari ou Chrome), não no app da tela inicial.", "info", 6000), 1500);
   }
 
   const missing = assertPublicConfig();
