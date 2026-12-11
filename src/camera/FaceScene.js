@@ -13,20 +13,43 @@ import { PIP_PAD, callBackground, callMetrics, callOverlay, circleSticker, cutou
     call      janelinha de vídeo-chamada no canto, com a imagem dele
 */
 
-// pontos do rosto (índices do modelo de 478 pontos) onde os adesivos da "tatuagem" ficam.
-// Cobrem a testa até a linha do cabelo, as têmporas, as bochechas, o maxilar e o queixo.
-// [ponto, tamanho relativo à largura do rosto, giro em graus]
-const TATTOO_POINTS = [
-  [10, 0.17, -8], [109, 0.14, 18], [338, 0.14, -18], [67, 0.12, 24], [297, 0.12, -24],
-  [151, 0.15, 10], [9, 0.1, 0],
-  [127, 0.13, -14], [356, 0.13, 14], [162, 0.11, 20], [389, 0.11, -20],
-  [117, 0.16, 12], [346, 0.16, -12], [50, 0.14, -6], [280, 0.14, 6],
-  [187, 0.11, 22], [411, 0.11, -22], [213, 0.12, 8], [433, 0.12, -8],
-  [168, 0.09, 0], [4, 0.1, 6], [1, 0.08, 0],
-  [61, 0.1, 14], [291, 0.1, -14],
-  [136, 0.14, 16], [365, 0.14, -16], [58, 0.12, -10], [288, 0.12, 10],
-  [152, 0.15, 4], [148, 0.1, -18], [377, 0.1, 18], [172, 0.1, 12], [397, 0.1, -12],
-];
+// Máscara de fotos (efeito "tatuagem"): uma grade em favo de mel cobre o rosto todo, menos olhos e boca.
+// Cada foto é presa ao ponto do rosto mais próximo (modelo de 478 pontos) no primeiro quadro em que o rosto aparece,
+// então acompanha o giro, a inclinação e as expressões. Coordenadas locais: u para a direita, v para cima, em larguras de rosto.
+const MASK_SPACING = 0.13;
+const MASK_SIZE = 0.108;
+const MAX_FACES = 2;
+
+const FACE_OVAL = [10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288, 397, 365, 379, 378, 400, 377, 152, 148, 176, 149, 150, 136, 172, 58, 132, 93, 234, 127, 162, 21, 54, 103, 67, 109];
+const LEFT_EYE = [33, 7, 163, 144, 145, 153, 154, 155, 133, 173, 157, 158, 159, 160, 161, 246];
+const RIGHT_EYE = [362, 382, 381, 380, 374, 373, 390, 249, 263, 466, 388, 387, 386, 385, 384, 398];
+const OUTER_LIPS = [61, 146, 91, 181, 84, 17, 314, 405, 321, 375, 291, 409, 270, 269, 267, 0, 37, 39, 40, 185];
+
+function maskGrid() {
+  const points = [];
+  const row = MASK_SPACING * 0.866;
+  for (let r = -7; r <= 7; r += 1) {
+    const v = r * row - 0.02;
+    for (let c = -6; c <= 6; c += 1) {
+      const u = c * MASK_SPACING + (Math.abs(r) % 2 ? MASK_SPACING / 2 : 0);
+      if ((u / 0.5) ** 2 + (v / 0.68) ** 2 > 1) continue;                       // dentro do oval do rosto
+      if (Math.abs(Math.abs(u) - 0.27) < 0.15 && Math.abs(v - 0.1) < 0.1) continue; // olhos (aproximado; o fino é feito no rosto de verdade)
+      if (Math.abs(u) < 0.27 && Math.abs(v + 0.3) < 0.1) continue;                // boca
+      points.push([u, v]);
+    }
+  }
+  return points;
+}
+const MASK_GRID = maskGrid();
+
+function pointInPolygon(x, y, poly) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i, i += 1) {
+    const [xi, yi] = poly[i]; const [xj, yj] = poly[j];
+    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
 
 export class FaceScene {
   constructor({ config }) {
@@ -48,11 +71,12 @@ export class FaceScene {
     this.token = 0;
     this.time = 0;
 
-    this.face = null; // { cx, cy, width, height, roll } em unidades da cena
-    this.hasFace = false;
-    this.lostFrames = 0;
+    // Até dois rostos ao mesmo tempo; cada um tem a sua cópia dos adesivos do efeito.
+    this.slots = Array.from({ length: MAX_FACES }, () => ({ face: null, has: false, lost: 0, bound: false }));
     this.mirror = true;
   }
+
+  get hasFace() { return this.slots.some(slot => slot.has); }
 
   get callMode() { return this.effect?.kind === "call"; }
   get hasEffect() { return Boolean(this.effect); }
@@ -66,6 +90,10 @@ export class FaceScene {
     this.#layoutStatic();
   }
 
+  #resetSlots() {
+    for (const slot of this.slots) { slot.face = null; slot.has = false; slot.lost = 0; slot.bound = false; }
+  }
+
   #clear() {
     for (const sprite of this.sprites) {
       sprite.mesh.parent?.remove(sprite.mesh);
@@ -77,6 +105,7 @@ export class FaceScene {
     this.textures = [];
     this.effect = null;
     this.pip = null;
+    this.#resetSlots();
     this.callImage = null;
     this.callAspect = 0;
   }
@@ -87,7 +116,7 @@ export class FaceScene {
     mesh.renderOrder = order;
     mesh.visible = false;
     (back ? this.backGroup : this.group).add(mesh);
-    const sprite = { mesh, px: 0, py: 0, snap: true, data: {} };
+    const sprite = { mesh, px: 0, py: 0, snap: true, data: {}, slot: 0 };
     this.sprites.push(sprite);
     return sprite;
   }
@@ -114,18 +143,30 @@ export class FaceScene {
 
     this.#clear();
     this.effect = effect;
-    this.hasFace = false;
-    this.lostFrames = 0;
+    this.#resetSlots();
     const o = effect.options || {};
 
-    if (effect.kind === "tattoo" || effect.kind === "cheeks") {
+    if (effect.kind === "tattoo") {
+      const texture = circleSticker(image, { soft: true });
+      this.textures.push(texture);
+      for (let slot = 0; slot < MAX_FACES; slot += 1) {
+        MASK_GRID.forEach(([u, v], i) => {
+          const r = n => { const x = Math.sin((i + 1) * 12.9898 * (n + 1) + slot * 7.1) * 43758.5453; return x - Math.floor(x); };
+          const sprite = this.#sprite(texture, { opacity: o.opacity ?? 0.96, order: 2 + i });
+          sprite.slot = slot;
+          sprite.data = { u, v, size: MASK_SIZE * (0.88 + r(1) * 0.26) * (o.scale ?? 1), angle: THREE.MathUtils.degToRad((r(2) - 0.5) * 50), anchor: null };
+        });
+      }
+    } else if (effect.kind === "cheeks") {
       const texture = o.cutout ? cutoutSticker(image, { radius: o.radius }) : circleSticker(image, { soft: true });
       this.textures.push(texture);
-      const list = effect.kind === "cheeks" ? [[50, 0.3, -10], [280, 0.3, 10]] : TATTOO_POINTS;
-      list.forEach(([point, size, angle], i) => {
-        const sprite = this.#sprite(texture, { opacity: o.opacity ?? 0.92, order: 2 + i });
-        sprite.data = { point, size: size * (o.scale ?? 1), angle: THREE.MathUtils.degToRad(angle) };
-      });
+      for (let slot = 0; slot < MAX_FACES; slot += 1) {
+        [[50, 0.3, -10], [280, 0.3, 10]].forEach(([point, size, angle], i) => {
+          const sprite = this.#sprite(texture, { opacity: o.opacity ?? 0.92, order: 2 + i });
+          sprite.slot = slot;
+          sprite.data = { point, size: size * (o.scale ?? 1), angle: THREE.MathUtils.degToRad(angle) };
+        });
+      }
     } else if (effect.kind === "confetti") {
       const textures = o.cutout
         ? [cutoutSticker(image, { shadow: true }), cutoutSticker(image, { shadow: true })]
@@ -141,14 +182,17 @@ export class FaceScene {
       const texture = circleSticker(image, { border: "#d8b36a" });
       this.textures.push(texture);
       const count = o.count ?? 7;
-      for (let i = 0; i < count; i += 1) {
-        const sprite = this.#sprite(texture, { order: 2 + i });
-        sprite.data = { angle: (i / count) * Math.PI * 2 };
+      for (let slot = 0; slot < MAX_FACES; slot += 1) {
+        for (let i = 0; i < count; i += 1) {
+          const sprite = this.#sprite(texture, { order: 2 + i + slot * 20 });
+          sprite.slot = slot;
+          sprite.data = { angle: (i / count) * Math.PI * 2 };
+        }
       }
     } else if (effect.kind === "twin") {
       const texture = o.cutout ? cutoutTwin(image) : featherFace(image);
       this.textures.push(texture);
-      this.#sprite(texture, { opacity: o.opacity ?? 0.72, order: 2 });
+      for (let slot = 0; slot < MAX_FACES; slot += 1) this.#sprite(texture, { opacity: o.opacity ?? 0.72, order: 2 + slot }).slot = slot;
     } else if (effect.kind === "call") {
       // Tudo é refeito em #layoutStatic para o tamanho exato do quadro: fundo, menu da chamada e janelinha.
       this.callImage = image;
@@ -194,20 +238,8 @@ export class FaceScene {
     }
   }
 
-  /** landmarks: lista de {x,y,z} normalizados do MediaPipe, ou null. mirror: a prévia está espelhada. */
-  updateFace(landmarks, mirror) {
-    this.mirror = mirror;
-    if (!landmarks) {
-      this.lostFrames += 1;
-      if (this.lostFrames > this.config.lostFramesBeforeHide) {
-        this.hasFace = false;
-        this.face = null;
-        for (const s of this.sprites) { s.snap = true; if (this.needsFace) s.mesh.visible = false; }
-      }
-      return;
-    }
-    this.lostFrames = 0;
-    this.landmarks = landmarks;
+  /** Mede um rosto (lista de {x,y,z} do MediaPipe) em unidades da cena. */
+  #measure(landmarks, mirror) {
     const pt = index => {
       const p = landmarks[index];
       return new THREE.Vector2((mirror ? 1 - p.x : p.x) * this.aspect, 1 - p.y);
@@ -220,15 +252,101 @@ export class FaceScene {
     // Com a prévia espelhada o olho "B" fica à esquerda na tela: ordena pela posição para o giro nunca virar 180°.
     const [eyeL, eyeR] = eyeA.x <= eyeB.x ? [eyeA, eyeB] : [eyeB, eyeA];
     const roll = Math.atan2(eyeR.y - eyeL.y, eyeR.x - eyeL.x);
-    const next = { cx: (top.x + chin.x) / 2, cy: (top.y + chin.y) / 2, width, height, roll, pt };
-    this.face = next;
-    this.hasFace = true;
+    const face = { cx: (top.x + chin.x) / 2, cy: (top.y + chin.y) / 2, width, height, roll, pt };
+    face.cos = Math.cos(roll); face.sin = Math.sin(roll);
+    return face;
+  }
+
+  /** landmarks: um rosto ({x,y,z}[]) ou null. Mantido por compatibilidade; o normal é updateFaces. */
+  updateFace(landmarks, mirror) {
+    this.updateFaces(landmarks ? [landmarks] : [], mirror);
+  }
+
+  /** faces: lista com até dois rostos (cada um com 478 pontos). mirror: a prévia está espelhada. */
+  updateFaces(faces, mirror) {
+    this.mirror = mirror;
+    const detected = (faces || []).slice(0, MAX_FACES).map(landmarks => {
+      const face = this.#measure(landmarks, mirror);
+      face.landmarks = landmarks;
+      return face;
+    });
+
+    // Cada rosto continua no mesmo "lugar" (slot) de um quadro para o outro: casa pelo mais próximo.
+    const taken = new Set();
+    const assigned = new Map();
+    this.slots.forEach((slot, index) => {
+      if (!slot.has || !slot.face) return;
+      let best = -1; let bestDist = 0.3;
+      detected.forEach((face, d) => {
+        if (taken.has(d)) return;
+        const dist = Math.hypot(face.cx - slot.face.cx, face.cy - slot.face.cy);
+        if (dist < bestDist) { bestDist = dist; best = d; }
+      });
+      if (best >= 0) { taken.add(best); assigned.set(index, detected[best]); }
+    });
+    detected.forEach((face, d) => {
+      if (taken.has(d)) return;
+      const free = this.slots.findIndex((slot, index) => !assigned.has(index) && !slot.has);
+      if (free < 0) return;
+      taken.add(d);
+      assigned.set(free, face);
+      this.slots[free].bound = false; // rosto novo: refaz a máscara de fotos nele
+      for (const sprite of this.sprites) if (sprite.slot === free) sprite.snap = true;
+    });
+
+    this.slots.forEach((slot, index) => {
+      const face = assigned.get(index);
+      if (face) { slot.face = face; slot.has = true; slot.lost = 0; return; }
+      if (!slot.has) return;
+      slot.lost += 1;
+      if (slot.lost > this.config.lostFramesBeforeHide) {
+        slot.has = false; slot.face = null; slot.bound = false;
+        for (const sprite of this.sprites) if (sprite.slot === index) { sprite.snap = true; if (this.needsFace) sprite.mesh.visible = false; }
+      }
+    });
   }
 
   #follow(sprite, x, y, k) {
     if (sprite.snap) { sprite.px = x; sprite.py = y; sprite.snap = false; }
     else { sprite.px += (x - sprite.px) * k; sprite.py += (y - sprite.py) * k; }
     sprite.mesh.position.set(sprite.px, sprite.py, 0);
+  }
+
+  /** Ponto da cena -> coordenadas do rosto (u direita, v cima, em larguras de rosto). */
+  #toLocal(f, p) {
+    const dx = p.x - f.cx; const dy = p.y - f.cy;
+    return [(dx * f.cos + dy * f.sin) / f.width, (-dx * f.sin + dy * f.cos) / f.width];
+  }
+
+  #fromLocal(f, u, v) {
+    const x = u * f.width; const y = v * f.width;
+    return [f.cx + x * f.cos - y * f.sin, f.cy + x * f.sin + y * f.cos];
+  }
+
+  /** Prende cada foto da máscara ao ponto do rosto mais próximo e esconde as que caem em olho, boca ou fora do rosto. */
+  #bindMask(slotIndex) {
+    const slot = this.slots[slotIndex]; const f = slot.face;
+    const lm = f.landmarks;
+    const local = [];
+    for (let i = 0; i < 468; i += 1) local.push(this.#toLocal(f, f.pt(i)));
+    const mean = list => { let u = 0; let v = 0; for (const i of list) { u += local[i][0]; v += local[i][1]; } return [u / list.length, v / list.length]; };
+    const eyes = [mean(LEFT_EYE), mean(RIGHT_EYE)];
+    const mouth = mean(OUTER_LIPS);
+    const oval = FACE_OVAL.map(i => [local[i][0] * 0.93, local[i][1] * 0.93]);
+    for (const sprite of this.sprites) {
+      if (sprite.slot !== slotIndex || sprite.data.u === undefined) continue;
+      const { u, v } = sprite.data;
+      const nearEye = eyes.some(([eu, ev]) => ((u - eu) / 0.17) ** 2 + ((v - ev) / 0.1) ** 2 < 1);
+      const inMouth = ((u - mouth[0]) / 0.3) ** 2 + ((v - mouth[1]) / 0.12) ** 2 < 1;
+      if (nearEye || inMouth || !pointInPolygon(u, v, oval)) { sprite.data.anchor = null; continue; }
+      let best = 0; let bestDist = Infinity;
+      for (let i = 0; i < 468; i += 1) {
+        const d = (local[i][0] - u) ** 2 + (local[i][1] - v) ** 2;
+        if (d < bestDist) { bestDist = d; best = i; }
+      }
+      sprite.data.anchor = { i: best, du: u - local[best][0], dv: v - local[best][1] };
+    }
+    slot.bound = Boolean(lm);
   }
 
   tick(time) {
@@ -253,52 +371,66 @@ export class FaceScene {
     }
     if (effect.kind === "call") return;
 
-    const f = this.face;
-    if (!f || !this.hasFace) return;
+    this.slots.forEach((slot, slotIndex) => {
+      const f = slot.face;
+      const mine = this.sprites.filter(sprite => sprite.slot === slotIndex);
+      if (!f || !slot.has) { for (const s of mine) s.mesh.visible = false; return; }
 
-    if (effect.kind === "tattoo" || effect.kind === "cheeks") {
-      for (const s of this.sprites) {
-        const p = f.pt(s.data.point);
-        const size = f.width * s.data.size;
+      if (effect.kind === "tattoo") {
+        if (!slot.bound) this.#bindMask(slotIndex);
+        for (const s of mine) {
+          const a = s.data.anchor;
+          if (!a) { s.mesh.visible = false; continue; }
+          const [lu, lv] = this.#toLocal(f, f.pt(a.i));
+          const [x, y] = this.#fromLocal(f, lu + a.du, lv + a.dv);
+          const size = f.width * s.data.size;
+          s.mesh.visible = true;
+          this.#follow(s, x, y, k);
+          s.mesh.scale.set(size, size, 1);
+          s.mesh.rotation.z = f.roll + s.data.angle;
+        }
+      } else if (effect.kind === "cheeks") {
+        for (const s of mine) {
+          const p = f.pt(s.data.point);
+          const size = f.width * s.data.size;
+          s.mesh.visible = true;
+          this.#follow(s, p.x, p.y, k);
+          s.mesh.scale.set(size, size, 1);
+          s.mesh.rotation.z = f.roll + s.data.angle;
+        }
+      } else if (effect.kind === "orbit") {
+        // Roda na vertical, como uma roda-gigante em volta da cabeça (no plano da tela): sobe de um lado e desce do outro.
+        const n = mine.length;
+        mine.forEach((s, i) => {
+          const a = time * 1.1 + (i / n) * Math.PI * 2;
+          const rx = f.width * 0.82;
+          const ry = f.height * 0.78;
+          const lx = Math.cos(a) * rx;
+          const ly = Math.sin(a) * ry + f.height * 0.05;
+          const x = f.cx + lx * f.cos - ly * f.sin;
+          const y = f.cy + lx * f.sin + ly * f.cos;
+          const size = f.width * 0.26;
+          s.mesh.visible = true;
+          this.#follow(s, x, y, k);
+          s.mesh.scale.set(size, size, 1);
+          s.mesh.rotation.z = f.roll + Math.sin(a) * 0.2;
+          s.mesh.renderOrder = 2 + i + slotIndex * 20;
+        });
+      } else if (effect.kind === "twin") {
+        const s = mine[0];
+        if (!s) return;
+        const nose = f.pt(1);
+        const size = f.width * 1.5;
         s.mesh.visible = true;
-        this.#follow(s, p.x, p.y, k);
-        s.mesh.scale.set(size, size, 1);
-        s.mesh.rotation.z = f.roll + s.data.angle;
+        this.#follow(s, (nose.x + f.cx) / 2, (nose.y + f.cy) / 2 + f.height * 0.02, k);
+        s.mesh.scale.set(size, size * 1.18, 1);
+        s.mesh.rotation.z = f.roll;
       }
-    } else if (effect.kind === "orbit") {
-      // Roda na vertical, como uma roda-gigante em volta da cabeça (no plano da tela): sobe de um lado e desce do outro.
-      const n = this.sprites.length;
-      this.sprites.forEach((s, i) => {
-        const a = time * 1.1 + (i / n) * Math.PI * 2;
-        const rx = f.width * 0.82;
-        const ry = f.height * 0.78;
-        const lx = Math.cos(a) * rx;
-        const ly = Math.sin(a) * ry + f.height * 0.05;
-        const cosR = Math.cos(f.roll); const sinR = Math.sin(f.roll);
-        const x = f.cx + lx * cosR - ly * sinR;
-        const y = f.cy + lx * sinR + ly * cosR;
-        const size = f.width * 0.26;
-        s.mesh.visible = true;
-        this.#follow(s, x, y, k);
-        s.mesh.scale.set(size, size, 1);
-        s.mesh.rotation.z = f.roll + Math.sin(a) * 0.2;
-        s.mesh.renderOrder = 2 + i;
-      });
-    } else if (effect.kind === "twin") {
-      const s = this.sprites[0];
-      const nose = f.pt(1);
-      const size = f.width * 1.5;
-      s.mesh.visible = true;
-      this.#follow(s, (nose.x + f.cx) / 2, (nose.y + f.cy) / 2 + f.height * 0.02, k);
-      s.mesh.scale.set(size, size * 1.18, 1);
-      s.mesh.rotation.z = f.roll;
-    }
+    });
   }
 
   hide() {
-    this.hasFace = false;
-    this.face = null;
-    this.lostFrames = 0;
+    this.#resetSlots();
     for (const s of this.sprites) { s.snap = true; if (this.needsFace) s.mesh.visible = false; }
   }
 

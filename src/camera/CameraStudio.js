@@ -107,7 +107,7 @@ export class CameraStudio {
 
     if (this.stage.face.needsFace && this.tracker?.ready && video.currentTime !== this.lastVideoTime) {
       this.lastVideoTime = video.currentTime;
-      this.stage.face.updateFace(this.tracker.detect(video)?.landmarks ?? null, this.session.mirrored);
+      this.stage.face.updateFaces(this.tracker.detectAll(video), this.session.mirrored);
     }
     this.stage.render(now);
   };

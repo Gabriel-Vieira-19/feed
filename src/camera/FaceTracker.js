@@ -30,7 +30,7 @@ export class FaceTracker {
           this.landmarker = await FaceLandmarker.createFromOptions(fileset, {
             baseOptions: { modelAssetPath: modelUrl, delegate },
             runningMode: "VIDEO",
-            numFaces: 1,
+            numFaces: 2,
             minFaceDetectionConfidence: 0.35,
             minFacePresenceConfidence: 0.35,
             minTrackingConfidence: 0.35,
@@ -60,6 +60,20 @@ export class FaceTracker {
       this.errorCount += 1;
       if (this.errorCount === 1) console.warn("Falha no rastreamento de rosto:", error);
       return null;
+    }
+  }
+
+  /** Todos os rostos do quadro (até dois): lista de listas de 478 pontos. Vazia se não há rosto. */
+  detectAll(video) {
+    if (!this.ready || video.readyState < 2) return [];
+    const timestamp = Math.max(performance.now(), this.lastTimestamp + 1);
+    this.lastTimestamp = timestamp;
+    try {
+      return this.landmarker.detectForVideo(video, timestamp)?.faceLandmarks ?? [];
+    } catch (error) {
+      this.errorCount += 1;
+      if (this.errorCount === 1) console.warn("Falha no rastreamento de rosto:", error);
+      return [];
     }
   }
 
