@@ -16,8 +16,8 @@ import { PIP_PAD, callBackground, callMetrics, callOverlay, circleSticker, cutou
 // Máscara de fotos (efeito "tatuagem"): uma grade em favo de mel cobre o rosto todo, menos olhos e boca.
 // Cada foto é presa ao ponto do rosto mais próximo (modelo de 478 pontos) no primeiro quadro em que o rosto aparece,
 // então acompanha o giro, a inclinação e as expressões. Coordenadas locais: u para a direita, v para cima, em larguras de rosto.
-const MASK_SPACING = 0.13;
-const MASK_SIZE = 0.108;
+const MASK_SPACING = 0.165;
+const MASK_SIZE = 0.145;
 const MAX_FACES = 2;
 
 const FACE_OVAL = [10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288, 397, 365, 379, 378, 400, 377, 152, 148, 176, 149, 150, 136, 172, 58, 132, 93, 234, 127, 162, 21, 54, 103, 67, 109];
@@ -32,8 +32,8 @@ function maskGrid() {
     const v = r * row - 0.02;
     for (let c = -6; c <= 6; c += 1) {
       const u = c * MASK_SPACING + (Math.abs(r) % 2 ? MASK_SPACING / 2 : 0);
-      if ((u / 0.5) ** 2 + (v / 0.68) ** 2 > 1) continue;                       // dentro do oval do rosto
-      if (Math.abs(Math.abs(u) - 0.27) < 0.15 && Math.abs(v - 0.1) < 0.1) continue; // olhos (aproximado; o fino é feito no rosto de verdade)
+      if ((u / 0.58) ** 2 + (v / 0.84) ** 2 > 1) continue;                       // dentro do oval do rosto
+      if (Math.abs(Math.abs(u) - 0.27) < 0.14 && Math.abs(v - 0.1) < 0.05) continue; // olhos (aproximado; o fino é feito no rosto de verdade)
       if (Math.abs(u) < 0.27 && Math.abs(v + 0.3) < 0.1) continue;                // boca
       points.push([u, v]);
     }
@@ -332,11 +332,12 @@ export class FaceScene {
     const mean = list => { let u = 0; let v = 0; for (const i of list) { u += local[i][0]; v += local[i][1]; } return [u / list.length, v / list.length]; };
     const eyes = [mean(LEFT_EYE), mean(RIGHT_EYE)];
     const mouth = mean(OUTER_LIPS);
-    const oval = FACE_OVAL.map(i => [local[i][0] * 0.93, local[i][1] * 0.93]);
+    // O contorno é ampliado (mais ainda na testa, acima do ponto do topo) para a máscara cobrir testa e têmporas.
+    const oval = FACE_OVAL.map(i => [local[i][0] * 1.1, local[i][1] * (local[i][1] > 0 ? 1.22 : 1.08)]);
     for (const sprite of this.sprites) {
       if (sprite.slot !== slotIndex || sprite.data.u === undefined) continue;
       const { u, v } = sprite.data;
-      const nearEye = eyes.some(([eu, ev]) => ((u - eu) / 0.17) ** 2 + ((v - ev) / 0.1) ** 2 < 1);
+      const nearEye = eyes.some(([eu, ev]) => ((u - eu) / 0.14) ** 2 + ((v - ev) / 0.055) ** 2 < 1);
       const inMouth = ((u - mouth[0]) / 0.3) ** 2 + ((v - mouth[1]) / 0.12) ** 2 < 1;
       if (nearEye || inMouth || !pointInPolygon(u, v, oval)) { sprite.data.anchor = null; continue; }
       let best = 0; let bestDist = Infinity;
