@@ -157,7 +157,7 @@ export class FaceScene {
     const o = effect.options || {};
 
     if (effect.kind === "tattoo") {
-      const texture = circleSticker(image, { soft: true });
+      const texture = o.cutout ? cutoutSticker(image) : circleSticker(image, { soft: true });
       this.textures.push(texture);
       for (let slot = 0; slot < MAX_FACES; slot += 1) {
         MASK_GRID.forEach(([u, v], i) => {

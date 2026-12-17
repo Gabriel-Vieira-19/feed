@@ -96,7 +96,7 @@ export const filtrosConfig = {
 
   effects: [
     { id: "none", label: "Sem efeito", thumb: null },
-    { id: "tatuagem", label: "Tatuagem", kind: "tattoo", thumb: "/effects/thumb-tatuagem.svg" },
+    { id: "tatuagem", label: "Tatuagem", kind: "tattoo", image: "/effects/mascara.png", options: { cutout: true }, thumb: "/effects/thumb-tatuagem.png" },
     { id: "confete", label: "Confete", kind: "confetti", needsFace: false, image: "/effects/confete.png", options: { cutout: true, count: 14 }, thumb: "/effects/thumb-confete.png" },
     { id: "orbita", label: "Órbita", kind: "orbit", images: [1, 2, 3, 4, 5, 6, 7].map(n => `/effects/orbita-${n}.png`), thumb: "/effects/thumb-orbita.png" },
     { id: "gemeo", label: "Gêmeo", kind: "twin", image: "/effects/gemeo.png", options: { cutout: true, opacity: 0.8 }, thumb: "/effects/thumb-gemeo.png" },
