@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { PIP_PAD, callBackground, callMetrics, callOverlay, circleSticker, cutoutSticker, cutoutTwin, featherFace, loadFirstImage, pipFrame } from "./stickers.js";
+import { PIP_PAD, callBackground, callMetrics, callOverlay, circleSticker, cutoutSticker, cutoutTwin, featherFace, loadFirstImage, loadImage, pipFrame } from "./stickers.js";
 
 /*
   Efeitos feitos com o rosto do aniversariante.
@@ -121,6 +121,12 @@ export class FaceScene {
     return sprite;
   }
 
+  async #cachedImage(src) {
+    let image = this.images.get(src);
+    if (!image) { image = await loadImage(src); this.images.set(src, image); }
+    return image;
+  }
+
   /** Devolve true se a imagem do aniversariante carregou. */
   async setEffect(effect) {
     const token = ++this.token;
@@ -129,12 +135,16 @@ export class FaceScene {
       return true;
     }
     let image;
+    let gallery = null; // várias fotos (Órbita): cada rosto da roda usa uma
     try {
+      if (effect.images?.length) {
+        gallery = await Promise.all(effect.images.map(src => this.#cachedImage(src)));
+      }
       // Cada efeito pode ter a sua própria foto (effect.image); sem ela vale a imagem padrão do aniversariante.
       const sources = [effect.image, ...this.config.birthdayFace].filter(Boolean);
       const key = sources.join("|");
       image = this.images.get(key);
-      if (!image) { image = await loadFirstImage(sources); this.images.set(key, image); }
+      if (!image && !gallery) { image = await loadFirstImage(sources); this.images.set(key, image); }
     } catch (error) {
       console.warn("Imagem do aniversariante indisponível:", error);
       return false;
@@ -179,12 +189,15 @@ export class FaceScene {
         sprite.data = { x: r(1), phase: r(2), speed: 0.1 + r(3) * 0.12, size: 0.07 + r(4) * 0.09, sway: 0.02 + r(5) * 0.05, spin: (r(6) - 0.5) * 2.4, wob: r(7) * 6 };
       }
     } else if (effect.kind === "orbit") {
-      const texture = circleSticker(image, { border: "#d8b36a" });
-      this.textures.push(texture);
-      const count = o.count ?? 7;
+      const textures = gallery
+        ? gallery.map(img => cutoutSticker(img, { shadow: true }))
+        : [circleSticker(image, { border: "#d8b36a" })];
+      this.textures.push(...textures);
+      const count = o.count ?? (gallery ? gallery.length : 7);
       for (let slot = 0; slot < MAX_FACES; slot += 1) {
         for (let i = 0; i < count; i += 1) {
-          const sprite = this.#sprite(texture, { order: 2 + i + slot * 20 });
+          // O segundo rosto começa em outra foto, para os dois não girarem iguais.
+          const sprite = this.#sprite(textures[(i + slot * 3) % textures.length], { order: 2 + i + slot * 20 });
           sprite.slot = slot;
           sprite.data = { angle: (i / count) * Math.PI * 2 };
         }
@@ -410,7 +423,7 @@ export class FaceScene {
           const ly = Math.sin(a) * ry + f.height * 0.05;
           const x = f.cx + lx * f.cos - ly * f.sin;
           const y = f.cy + lx * f.sin + ly * f.cos;
-          const size = f.width * 0.26;
+          const size = f.width * 0.3;
           s.mesh.visible = true;
           this.#follow(s, x, y, k);
           s.mesh.scale.set(size, size, 1);

@@ -98,7 +98,7 @@ export const filtrosConfig = {
     { id: "none", label: "Sem efeito", thumb: null },
     { id: "tatuagem", label: "Tatuagem", kind: "tattoo", thumb: "/effects/thumb-tatuagem.svg" },
     { id: "confete", label: "Confete", kind: "confetti", needsFace: false, image: "/effects/confete.png", options: { cutout: true, count: 14 }, thumb: "/effects/thumb-confete.png" },
-    { id: "orbita", label: "Órbita", kind: "orbit", thumb: "/effects/thumb-orbita.svg" },
+    { id: "orbita", label: "Órbita", kind: "orbit", images: [1, 2, 3, 4, 5, 6, 7].map(n => `/effects/orbita-${n}.png`), thumb: "/effects/thumb-orbita.png" },
     { id: "gemeo", label: "Gêmeo", kind: "twin", image: "/effects/gemeo.png", options: { cutout: true, opacity: 0.8 }, thumb: "/effects/thumb-gemeo.png" },
     { id: "bochechas", label: "Bochechas", kind: "cheeks", image: "/effects/bochechas.png", options: { cutout: true, opacity: 1, scale: 1.1, radius: 0.16 }, thumb: "/effects/thumb-bochechas.png" },
     { id: "chamada", label: "Chamada", kind: "call", needsFace: false, image: "/effects/chamada.jpg", options: { label: "Pedro", time: "00:18" }, thumb: "/effects/thumb-chamada.jpg" },
