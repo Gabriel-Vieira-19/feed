@@ -285,6 +285,20 @@ export class Stream {
     video.muted = true;
     video.defaultMuted = true;
     video.playsInline = true;
+    // Boomerang: o preenchimento borrado vem de um quadro minúsculo do próprio vídeo (sem tocar o vídeo duas vezes).
+    const paintFill = () => {
+      const fill = video.closest(".print-media")?.querySelector(".print-fill");
+      if (!fill || fill.dataset.done || !video.videoWidth) return;
+      try {
+        const c = document.createElement("canvas");
+        c.width = 48; c.height = Math.max(1, Math.round(48 * video.videoHeight / video.videoWidth));
+        c.getContext("2d").drawImage(video, 0, 0, c.width, c.height);
+        fill.style.backgroundImage = `url(${c.toDataURL("image/jpeg", 0.7)})`;
+        fill.dataset.done = "1";
+      } catch { /* sem preenchimento: fica o fundo escuro */ }
+    };
+    video.addEventListener("loadeddata", paintFill, { once: true });
+    video.addEventListener("playing", paintFill, { once: true });
     video.addEventListener("error", () => {
       const holder = video.closest(".print-media");
       if (holder) holder.innerHTML = `<div class="empty" style="padding:2rem 1rem">Este aparelho não consegue tocar este boomerang.</div>`;
@@ -295,16 +309,22 @@ export class Stream {
   #item(photo) {
     const liked = this.liked.has(photo.id);
     const isBoomerang = photo.media_type === "boomerang";
-    const media = isBoomerang
+    // O card acompanha o formato da foto: em pé fica 4:5; deitada, o card "achata" (até 4:3) e o que sobra em cima e embaixo é preenchido com a própria foto borrada.
+    const ratio = photo.width > 0 && photo.height > 0 ? photo.width / photo.height : 0.8;
+    const cardRatio = Math.min(4 / 3, Math.max(0.8, ratio)).toFixed(4);
+    const fill = isBoomerang
+      ? `<div class="print-fill" aria-hidden="true"></div>`
+      : `<img class="print-fill" src="${photo.preview_url}" alt="" aria-hidden="true" loading="lazy" decoding="async" />`;
+    const media = fill + (isBoomerang
       ? `<video src="${photo.preview_url}" muted loop playsinline preload="metadata" aria-label="Boomerang de ${escapeHtml(photo.display_name)}"></video><span class="print-badge" title="Boomerang">${icons.loop.replace("<svg", '<svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"')}</span>`
-      : `<img src="${photo.preview_url}" alt="Foto de ${escapeHtml(photo.display_name)}" loading="lazy" decoding="async" />`;
+      : `<img src="${photo.preview_url}" alt="Foto de ${escapeHtml(photo.display_name)}" loading="lazy" decoding="async" />`);
     const initial = escapeHtml(String(photo.display_name || "?").trim().charAt(0).toUpperCase());
     const download = this.mode === "mine"
       ? `<button class="icon-btn" type="button" data-download="${photo.id}" aria-label="Baixar o original">${icons.download.replace("<svg", '<svg fill="none" stroke="currentColor" stroke-width="1.9"')}</button>`
       : "";
     return `
       <article class="print" data-id="${photo.id}">
-        <div class="print-media">${media}</div>
+        <div class="print-media" style="aspect-ratio:${cardRatio}">${media}</div>
         <div class="print-caption">
           <div class="author"><span class="author-dot">${initial}</span><span class="author-text"><strong>${escapeHtml(photo.display_name)}</strong><small>${formatRelativeTime(photo.created_at)}</small></span></div>
         </div>

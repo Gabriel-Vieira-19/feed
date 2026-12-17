@@ -121,6 +121,15 @@ export class FaceScene {
     return sprite;
   }
 
+  /** Baixa e decodifica antes as imagens de todos os efeitos, para trocar de efeito sem espera. */
+  preload(effects) {
+    for (const effect of effects) {
+      for (const src of effect.images || [effect.image]) {
+        if (src) this.#cachedImage(src).catch(() => {});
+      }
+    }
+  }
+
   async #cachedImage(src) {
     let image = this.images.get(src);
     if (!image) { image = await loadImage(src); this.images.set(src, image); }
@@ -141,10 +150,11 @@ export class FaceScene {
         gallery = await Promise.all(effect.images.map(src => this.#cachedImage(src)));
       }
       // Cada efeito pode ter a sua própria foto (effect.image); sem ela vale a imagem padrão do aniversariante.
-      const sources = [effect.image, ...this.config.birthdayFace].filter(Boolean);
-      const key = sources.join("|");
-      image = this.images.get(key);
-      if (!image && !gallery) { image = await loadFirstImage(sources); this.images.set(key, image); }
+      if (!gallery) {
+        // Cada efeito pode ter a sua própria foto (effect.image); sem ela vale a imagem padrão do aniversariante.
+        if (effect.image) image = await this.#cachedImage(effect.image).catch(() => null);
+        if (!image) { image = await loadFirstImage(this.config.birthdayFace); }
+      }
     } catch (error) {
       console.warn("Imagem do aniversariante indisponível:", error);
       return false;

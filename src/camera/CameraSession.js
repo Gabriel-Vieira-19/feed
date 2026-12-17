@@ -3,6 +3,8 @@
   playsInline + muted + autoplay no <video>, e o vídeo precisa estar no DOM.
 */
 
+import { acquireStream, openStream, takeEarly } from "./earlyStream.js";
+
 export class CameraUnavailableError extends Error {
   constructor(message, reason) {
     super(message);
@@ -68,20 +70,6 @@ export class CameraSession {
     return this.facing === "user";
   }
 
-  async #open(facing, portrait, simple = false) {
-    if (simple) return navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: facing } } });
-    // 1280x720: abre bem mais rápido que 1080p e já é nítido para o feed.
-    const long = 1280;
-    const short = 720;
-    const video = {
-      facingMode: { ideal: facing },
-      width: { ideal: portrait ? short : long },
-      height: { ideal: portrait ? long : short },
-      frameRate: { ideal: 30, max: 30 },
-    };
-    return navigator.mediaDevices.getUserMedia({ audio: false, video });
-  }
-
   async #attach(stream) {
     this.stream = stream;
     this.video.srcObject = stream;
@@ -111,21 +99,19 @@ export class CameraSession {
     try {
       let stream;
       try {
-        // Pedido exigente (1080x1920) pode demorar ou falhar em alguns aparelhos: com limite de tempo e plano B simples.
-        stream = await Promise.race([
-          this.#open(facing, wantsPortrait),
-          new Promise((_, reject) => setTimeout(() => reject(new CameraUnavailableError("timeout", "other")), 4000)),
-        ]);
+        // Se o toque já pediu a câmera (earlyStream), só esperamos por ela; senão pedimos agora.
+        const early = takeEarly(facing);
+        stream = early ? await early : await acquireStream(facing, wantsPortrait);
       } catch (error) {
         if (error?.reason === "denied" || error?.name === "NotAllowedError") throw error;
-        stream = await this.#open(facing, wantsPortrait, true);
+        stream = await openStream(facing, wantsPortrait, true);
       }
       await this.#attach(stream);
       // Em alguns aparelhos o stream vem deitado mesmo com o celular em pé: tenta o formato inverso uma vez.
       const isPortraitStream = this.video.videoHeight >= this.video.videoWidth;
       if (wantsPortrait && !isPortraitStream) {
         this.stop();
-        await this.#attach(await this.#open(facing, false));
+        await this.#attach(await openStream(facing, false));
         if (this.video.videoHeight < this.video.videoWidth) {
           // continua deitado: segue com o que o aparelho entrega, sem esticar
         }

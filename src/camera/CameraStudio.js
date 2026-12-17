@@ -46,6 +46,16 @@ export class CameraStudio {
     this.raf = requestAnimationFrame(this.#tick);
   }
 
+  /** Com a câmera já aberta, adianta o que os efeitos vão precisar (rastreamento de rosto e imagens). */
+  warmup() {
+    const run = () => {
+      this.stage.face.preload(getEnabledEffects());
+      this.#ensureTracker();
+    };
+    if ("requestIdleCallback" in window) window.requestIdleCallback(run, { timeout: 1200 });
+    else setTimeout(run, 400);
+  }
+
   async flip() {
     await this.start(this.session.facing === "user" ? "environment" : "user");
   }

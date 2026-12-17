@@ -251,6 +251,7 @@ export async function openCamera({ restore = null, onPublished = () => {}, onSav
 
   async function chooseEffect(target) {
     const id = target.dataset.effect;
+    if (!studio) return;
     const rail = target.parentElement;
     if (id !== "none") showNote("Preparando o efeito…");
     busy = true;
@@ -275,7 +276,7 @@ export async function openCamera({ restore = null, onPublished = () => {}, onSav
   }
 
   async function shoot() {
-    if (!studio || busy) return;
+    if (!studio?.isOpen || busy) return;
     busy = true;
     const shutter = bottom.querySelector('[data-act="shoot"]');
     shutter.disabled = true;
@@ -449,8 +450,9 @@ export async function openCamera({ restore = null, onPublished = () => {}, onSav
   /* ---------- câmera ---------- */
   async function startCamera() {
     showNote("Abrindo a câmera…");
-    bottom.innerHTML = "";
-    rail.hidden = true;
+    // Os controles já aparecem; o disparo só libera quando o vídeo chegar.
+    renderControls();
+    bottom.querySelector('[data-act="shoot"]').disabled = true;
     try {
       const { CameraStudio } = await import("../camera/CameraStudio.js");
       if (closed) return;
@@ -470,6 +472,7 @@ export async function openCamera({ restore = null, onPublished = () => {}, onSav
       layoutStage();
       renderControls();
       refreshFlashButton();
+      studio.warmup();
     } catch (error) {
       console.error(error);
       showNote("");

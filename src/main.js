@@ -1,3 +1,4 @@
+import { beginEarly } from "./camera/earlyStream.js";
 import "./styles.css";
 import { assertPublicConfig, config, splitEventTitle } from "./config.js";
 import { ensureAnonymousSession, fetchMyStats, getOwnProfile, getSupabase, saveProfile, subscribeToPhotoChanges } from "./lib/supabase.js";
@@ -153,6 +154,7 @@ function startApp(profile) {
   async function launchCamera(restore = null) {
     if (cameraOpen) return;
     cameraOpen = true;
+    if (!restore) beginEarly(); // já pede a câmera ao aparelho enquanto a tela monta
     try {
       const { openCamera } = await import("./views/camera.js");
       await openCamera({
@@ -255,7 +257,19 @@ function startApp(profile) {
   setTimeout(() => { runFirstTime(); offerInstallLater(); }, 900);
 
   // Baixa a câmera (Three.js etc.) em segundo plano para ela abrir rápido quando a pessoa tocar.
-  const prefetch = () => { import("./views/camera.js").catch(() => {}); import("./camera/CameraStudio.js").catch(() => {}); };
+  const prefetch = () => {
+    import("./views/camera.js").catch(() => {});
+    import("./camera/CameraStudio.js").catch(() => {});
+    // Rastreamento de rosto e imagens dos efeitos: baixa agora (sem rodar nada) para o efeito aparecer na hora.
+    setTimeout(() => {
+      const saver = navigator.connection?.saveData || /(^|-)2g$/.test(navigator.connection?.effectiveType || "");
+      if (saver) return;
+      import("./camera/FaceTracker.js").catch(() => {});
+      for (const url of ["/mediapipe/face_landmarker.task", "/mediapipe/wasm/vision_wasm_internal.wasm", "/mediapipe/wasm/vision_wasm_internal.js"]) {
+        fetch(url, { priority: "low" }).catch(() => {});
+      }
+    }, 2500);
+  };
   if ("requestIdleCallback" in window) window.requestIdleCallback(prefetch, { timeout: 4000 });
   else setTimeout(prefetch, 2500);
 

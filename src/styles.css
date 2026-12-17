@@ -122,7 +122,10 @@
 /* cada publicação é uma imagem de ponta a ponta com informações em vidro por cima */
 .print { position: relative; border-radius: 22px; overflow: hidden; background: var(--color-palco); box-shadow: 0 14px 34px rgba(0,0,0,.35), inset 0 0 0 1px rgba(216,179,106,.25); isolation: isolate; }
 .print-media { position: relative; overflow: hidden; background: #000; aspect-ratio: 4 / 5; }
-.print-media img, .print-media video { display: block; width: 100%; height: 100%; object-fit: contain; }
+.print-media > img:not(.print-fill), .print-media > video { position: relative; z-index: 0; display: block; width: 100%; height: 100%; object-fit: contain; }
+/* preenchimento atrás da foto: a própria imagem borrada, para não sobrar faixa preta em cima e embaixo */
+.print-fill { position: absolute; inset: -14%; width: 128%; height: 128%; object-fit: cover; background: center / cover no-repeat; filter: blur(22px) saturate(1.2) brightness(.78); pointer-events: none; }
+.is-grid .print-media { aspect-ratio: 4 / 5 !important; }
 .print::after { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(180deg, rgba(7,26,51,.55) 0%, rgba(7,26,51,0) 24%, rgba(7,26,51,0) 70%, rgba(7,26,51,.6) 100%); }
 .print-badge { position: absolute; left: .8rem; bottom: .8rem; z-index: 2; display: grid; place-items: center; width: 2.1rem; height: 2.1rem; border-radius: 50%; color: var(--color-flash); background: rgba(7,26,51,.45); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
 .print-caption { position: absolute; left: .7rem; right: .7rem; top: .7rem; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: .6rem; pointer-events: none; }
