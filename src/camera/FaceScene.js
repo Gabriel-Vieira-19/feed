@@ -27,11 +27,11 @@ const OUTER_LIPS = [61, 146, 91, 181, 84, 17, 314, 405, 321, 375, 291, 409, 270,
 
 function maskGrid() {
   const points = [];
-  const row = MASK_SPACING * 0.866;
+  const row = MASK_SPACING; // linhas bem alinhadas, uma embaixo da outra
   for (let r = -7; r <= 7; r += 1) {
     const v = r * row - 0.02;
     for (let c = -6; c <= 6; c += 1) {
-      const u = c * MASK_SPACING + (Math.abs(r) % 2 ? MASK_SPACING / 2 : 0);
+      const u = c * MASK_SPACING;
       if ((u / 0.58) ** 2 + (v / 0.84) ** 2 > 1) continue;                       // dentro do oval do rosto
       if (Math.abs(Math.abs(u) - 0.27) < 0.14 && Math.abs(v - 0.1) < 0.05) continue; // olhos (aproximado; o fino é feito no rosto de verdade)
       if (Math.abs(u) < 0.27 && Math.abs(v + 0.3) < 0.1) continue;                // boca
@@ -162,9 +162,9 @@ export class FaceScene {
       for (let slot = 0; slot < MAX_FACES; slot += 1) {
         MASK_GRID.forEach(([u, v], i) => {
           const r = n => { const x = Math.sin((i + 1) * 12.9898 * (n + 1) + slot * 7.1) * 43758.5453; return x - Math.floor(x); };
-          const sprite = this.#sprite(texture, { opacity: o.opacity ?? 0.96, order: 2 + i });
+          const sprite = this.#sprite(texture, { opacity: o.opacity ?? 0.6, order: 2 + i });
           sprite.slot = slot;
-          sprite.data = { u, v, size: MASK_SIZE * (0.88 + r(1) * 0.26) * (o.scale ?? 1), angle: THREE.MathUtils.degToRad((r(2) - 0.5) * 50), anchor: null };
+          sprite.data = { u, v, size: MASK_SIZE * (o.scale ?? 1), angle: 0, anchor: null };
         });
       }
     } else if (effect.kind === "cheeks") {
