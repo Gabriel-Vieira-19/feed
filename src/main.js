@@ -1,4 +1,5 @@
 import { beginEarly } from "./camera/earlyStream.js";
+import { requestMotionPermission } from "./camera/orientation.js";
 import "./styles.css";
 import { assertPublicConfig, config, splitEventTitle } from "./config.js";
 import { ensureAnonymousSession, fetchMyStats, getOwnProfile, getSupabase, saveProfile, subscribeToPhotoChanges } from "./lib/supabase.js";
@@ -155,6 +156,7 @@ function startApp(profile) {
     if (cameraOpen) return;
     cameraOpen = true;
     if (!restore) beginEarly(); // já pede a câmera ao aparelho enquanto a tela monta
+    requestMotionPermission(); // sensor de posição (iPhone pede permissão num toque)
     try {
       const { openCamera } = await import("./views/camera.js");
       await openCamera({

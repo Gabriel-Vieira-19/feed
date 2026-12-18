@@ -1,6 +1,8 @@
 import { layouts, themes, getLayout } from "../collage/layouts.js";
 import { collageToBlob, drawCollage, hitSlot, loadBitmap } from "../collage/compose.js";
 import { publishCapture } from "../lib/drive.js";
+import { beginEarly } from "../camera/earlyStream.js";
+import { requestMotionPermission } from "../camera/orientation.js";
 import { listDrafts, saveDraft } from "../lib/drafts.js";
 import { fetchFeed } from "../lib/supabase.js";
 import { escapeHtml, uuid } from "../lib/utils.js";
@@ -130,6 +132,8 @@ export function openCollageEditor(layout, { getUserId = () => null, onPublished 
   async function takePhoto(index) {
     if (busy || cameraOpen) return;
     cameraOpen = true;
+    beginEarly();
+    requestMotionPermission();
     try {
       const { openCamera } = await import("./camera.js");
       await openCamera({

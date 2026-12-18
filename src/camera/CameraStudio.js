@@ -3,6 +3,7 @@ import { CameraSession } from "./CameraSession.js";
 import { StageRenderer } from "./StageRenderer.js";
 import { FaceTracker } from "./FaceTracker.js";
 import { boomerangSupported, recordBoomerang } from "./boomerang.js";
+import { OrientationWatcher, rotateCanvas } from "./orientation.js";
 
 /*
   Orquestra a câmera da festa: abre o vídeo, desenha tudo no canvas, aplica filtro/efeito
@@ -16,6 +17,7 @@ export class CameraStudio {
     this.onResize = onResize;
     this.session = new CameraSession(video);
     this.stage = new StageRenderer(canvas, { faceConfig: filtrosConfig.face });
+    this.orientation = new OrientationWatcher();
     this.tracker = null;
     this.trackerLoading = null;
     this.running = false;
@@ -89,6 +91,7 @@ export class CameraStudio {
 
   dispose() {
     this.stop();
+    this.orientation.dispose();
     this.tracker?.dispose();
     this.stage.dispose();
   }
@@ -192,18 +195,31 @@ export class CameraStudio {
 
   /* ---------- captura ---------- */
 
+  /** Foto na orientação certa: em pé, deitada para qualquer lado ou de cabeça para baixo, ela sai de pé para quem vê. */
   async capturePhoto() {
     this.stage.render(performance.now());
-    const blob = await this.stage.toBlob("image/jpeg", filtrosConfig.render.jpegQuality);
-    return { blob, width: this.stage.width, height: this.stage.height };
+    const rotation = this.orientation.rotation;
+    if (!rotation) {
+      const blob = await this.stage.toBlob("image/jpeg", filtrosConfig.render.jpegQuality);
+      return { blob, width: this.stage.width, height: this.stage.height };
+    }
+    const turned = rotateCanvas(this.canvas, rotation); // na mesma tarefa do render, antes de o navegador limpar o buffer
+    const blob = await new Promise((resolve, reject) => {
+      turned.toBlob(result => (result ? resolve(result) : reject(new Error("Não foi possível gerar a imagem."))), "image/jpeg", filtrosConfig.render.jpegQuality);
+    });
+    return { blob, width: turned.width, height: turned.height };
   }
 
   async recordBoomerang(onProgress) {
-    return recordBoomerang({
-      source: this.canvas,
-      renderNow: () => this.renderNow(),
-      settings: filtrosConfig.boomerang,
-      onProgress,
-    });
+    const rotation = this.orientation.rotation; // o lado vale do começo ao fim da gravação
+    let source = this.canvas;
+    let renderNow = () => this.renderNow();
+    if (rotation) {
+      const turned = document.createElement("canvas");
+      source = turned;
+      renderNow = () => { this.renderNow(); rotateCanvas(this.canvas, rotation, turned); };
+      rotateCanvas(this.canvas, rotation, turned);
+    }
+    return recordBoomerang({ source, renderNow, settings: filtrosConfig.boomerang, onProgress });
   }
 }
