@@ -195,10 +195,21 @@ export class CameraStudio {
 
   /* ---------- captura ---------- */
 
+  /**
+   * Quanto girar a imagem ao registrar. Vale para as duas câmeras (a imagem do canvas, espelhada ou não, é a que aparece na tela).
+   * Alguns aparelhos já entregam o vídeo deitado e certo quando o celular está de lado (principalmente a câmera da frente):
+   * nesse caso não giramos de novo, senão a foto sairia torta.
+   */
+  get captureRotation() {
+    const rotation = this.orientation.rotation;
+    if (rotation % 180 !== 0 && this.video.videoWidth > this.video.videoHeight) return 0;
+    return rotation;
+  }
+
   /** Foto na orientação certa: em pé, deitada para qualquer lado ou de cabeça para baixo, ela sai de pé para quem vê. */
   async capturePhoto() {
     this.stage.render(performance.now());
-    const rotation = this.orientation.rotation;
+    const rotation = this.captureRotation;
     if (!rotation) {
       const blob = await this.stage.toBlob("image/jpeg", filtrosConfig.render.jpegQuality);
       return { blob, width: this.stage.width, height: this.stage.height };
@@ -211,7 +222,7 @@ export class CameraStudio {
   }
 
   async recordBoomerang(onProgress) {
-    const rotation = this.orientation.rotation; // o lado vale do começo ao fim da gravação
+    const rotation = this.captureRotation; // o lado vale do começo ao fim da gravação
     let source = this.canvas;
     let renderNow = () => this.renderNow();
     if (rotation) {
