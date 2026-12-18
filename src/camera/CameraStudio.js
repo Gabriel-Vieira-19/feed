@@ -196,14 +196,14 @@ export class CameraStudio {
   /* ---------- captura ---------- */
 
   /**
-   * Quanto girar a imagem ao registrar. Vale para as duas câmeras (a imagem do canvas, espelhada ou não, é a que aparece na tela).
-   * Alguns aparelhos já entregam o vídeo deitado e certo quando o celular está de lado (principalmente a câmera da frente):
-   * nesse caso não giramos de novo, senão a foto sairia torta.
+   * Quanto girar a imagem ao registrar (vale para as duas câmeras: o canvas, espelhado ou não, é o que aparece na tela).
+   * O vídeo "em pé" (altura >= largura) está no sentido natural do aparelho, e só o sensor sabe de que lado ele está.
+   * O vídeo deitado já foi ajeitado pelo próprio aparelho/navegador (muda de dimensão junto com o celular): não giramos de novo.
+   * Isso independe de a página ter girado ou não.
    */
   get captureRotation() {
-    const rotation = this.orientation.rotation;
-    if (rotation % 180 !== 0 && this.video.videoWidth > this.video.videoHeight) return 0;
-    return rotation;
+    if (this.video.videoWidth > this.video.videoHeight) return 0;
+    return this.orientation.rotation;
   }
 
   /** Foto na orientação certa: em pé, deitada para qualquer lado ou de cabeça para baixo, ela sai de pé para quem vê. */

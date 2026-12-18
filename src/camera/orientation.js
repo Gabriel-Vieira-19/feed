@@ -21,13 +21,6 @@ export function requestMotionPermission() {
   return permission;
 }
 
-/** Ângulo em que o próprio navegador já girou a página (0 = página em pé, sem girar). */
-function pageAngle() {
-  if (typeof screen !== "undefined" && typeof screen.orientation?.angle === "number") return screen.orientation.angle % 360;
-  if (typeof window.orientation === "number") return (360 - window.orientation) % 360;
-  return 0;
-}
-
 /** Converte beta/gamma (graus) no giro necessário. Devolve null quando o aparelho está deitado na mesa. */
 export function rotationFromTilt(beta, gamma) {
   const b = (beta * Math.PI) / 180;
@@ -36,7 +29,9 @@ export function rotationFromTilt(beta, gamma) {
   const ux = -Math.sin(g) * Math.cos(b);
   const uy = Math.sin(b);
   const uz = Math.cos(g) * Math.cos(b);
-  if (Math.abs(uz) > 0.8) return null; // quase deitado de barriga para cima/baixo: o lado não é confiável
+  // Só desistimos quando o aparelho está quase deitado na mesa (aí a direção no plano da tela é ruído).
+  // Selfie com o celular inclinado para trás continua valendo.
+  if (Math.hypot(ux, uy) < 0.3 || Math.abs(uz) > 0.96) return null;
   return (Math.atan2(ux, uy) * 180) / Math.PI; // -180..180
 }
 
@@ -48,8 +43,6 @@ export class OrientationWatcher {
 
   #handler = event => {
     if (event.beta == null || event.gamma == null) return;
-    // Se o navegador já girou a página junto com o aparelho, o vídeo vem certo: não há o que corrigir.
-    if (pageAngle() !== 0) { this.rotation = 0; return; }
     const angle = rotationFromTilt(event.beta, event.gamma);
     if (angle == null) return;
     // Só troca de lado depois de passar bem da metade do caminho (evita ficar pulando perto dos 45°).
