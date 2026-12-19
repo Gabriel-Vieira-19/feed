@@ -20,6 +20,8 @@ const VERTEX = /* glsl */ `
 const FRAGMENT = /* glsl */ `
   uniform sampler2D map;
   uniform float uMirror;
+  uniform float uExposure;
+  uniform float uGamma;
   uniform float uBrightness;
   uniform float uContrast;
   uniform float uSaturation;
@@ -53,6 +55,11 @@ const FRAGMENT = /* glsl */ `
     vec2 uv = vUv;
     uv.x = mix(uv.x, 1.0 - uv.x, uMirror);
     vec3 c = texture2D(map, uv).rgb;
+
+    // luz automática: clareia cena escura (ganho + curva que abre as sombras), com ombro para não estourar as luzes
+    c *= uExposure;
+    c = mix(c, c / (1.0 + 0.3 * c) * 1.3, clamp(uExposure - 1.0, 0.0, 1.0));
+    c = pow(max(c, vec3(0.0)), vec3(1.0 / uGamma));
 
     // temperatura: quente empurra vermelho/verde, frio empurra azul
     c.r += uTemperature * 0.10;
@@ -133,6 +140,8 @@ export class StageRenderer {
       uniforms: {
         map: { value: null },
         uMirror: { value: 0 },
+        uExposure: { value: 1 },
+        uGamma: { value: 1 },
         uBrightness: { value: 0 },
         uContrast: { value: 1 },
         uSaturation: { value: 1 },
@@ -187,6 +196,11 @@ export class StageRenderer {
 
   setMirror(mirror) {
     this.videoMaterial.uniforms.uMirror.value = mirror ? 1 : 0;
+  }
+
+  setLight(exposure = 1, gamma = 1) {
+    this.videoMaterial.uniforms.uExposure.value = exposure;
+    this.videoMaterial.uniforms.uGamma.value = gamma;
   }
 
   setColor(params = {}) {

@@ -54,6 +54,23 @@ export class CameraSession {
     try { return Boolean(this.videoTrack?.getCapabilities?.().torch); } catch { return false; }
   }
 
+  /** Pede ao aparelho (onde ele deixa, como no Android) mais exposição e ajuste automático contínuo. */
+  async brightenSensor() {
+    const track = this.videoTrack;
+    if (!track?.getCapabilities) return;
+    try {
+      const caps = track.getCapabilities();
+      const advanced = {};
+      if (caps.exposureMode?.includes?.("continuous")) advanced.exposureMode = "continuous";
+      if (caps.whiteBalanceMode?.includes?.("continuous")) advanced.whiteBalanceMode = "continuous";
+      if (caps.exposureCompensation) {
+        const { min, max } = caps.exposureCompensation;
+        advanced.exposureCompensation = Math.min(max, Math.max(min, max * 0.55)); // sobe a exposição sem estourar
+      }
+      if (Object.keys(advanced).length) await track.applyConstraints({ advanced: [advanced] });
+    } catch { /* o aparelho não deixa: a luz automática do app cobre */ }
+  }
+
   async setTorch(on) {
     const track = this.videoTrack;
     if (!track) return false;
@@ -120,6 +137,7 @@ export class CameraSession {
       this.stop();
       throw error instanceof CameraUnavailableError ? error : describeError(error);
     }
+    this.brightenSensor(); // sem esperar: se o aparelho aceitar, a imagem já sobe de brilho
     return { width: this.video.videoWidth, height: this.video.videoHeight };
   }
 

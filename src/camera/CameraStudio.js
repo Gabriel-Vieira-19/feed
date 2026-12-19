@@ -122,8 +122,46 @@ export class CameraStudio {
       this.lastVideoTime = video.currentTime;
       this.stage.face.updateFaces(this.tracker.detectAll(video), this.session.mirrored);
     }
+    this.#autoLight(now);
     this.stage.render(now);
   };
+
+  /**
+   * Luz automática: a cada instante mede o brilho médio do vídeo (numa miniatura) e, se estiver escuro,
+   * sobe o ganho e abre as sombras. O valor muda aos poucos para a imagem não "pulsar".
+   * Em festa de luz apagada isso é a diferença entre ver o rosto ou não.
+   */
+  #autoLight(now) {
+    const every = this.lightBoost ? 90 : 260;
+    if (now - (this.lightAt || 0) < every) return;
+    this.lightAt = now;
+    if (!this.meter) {
+      this.meter = document.createElement("canvas");
+      this.meter.width = 24; this.meter.height = 24;
+      this.meterCtx = this.meter.getContext("2d", { willReadFrequently: true });
+      this.exposure = 1; this.gamma = 1;
+    }
+    let mean;
+    try {
+      this.meterCtx.drawImage(this.video, 0, 0, 24, 24);
+      const data = this.meterCtx.getImageData(0, 0, 24, 24).data;
+      let sum = 0;
+      for (let i = 0; i < data.length; i += 4) sum += data[i] * 0.2126 + data[i + 1] * 0.7152 + data[i + 2] * 0.0722;
+      mean = sum / (data.length / 4) / 255;
+    } catch { return; }
+    const dark = Math.min(1, Math.max(0, (0.42 - mean) / 0.34)); // 0 = claro, 1 = bem escuro
+    const targetExposure = 1 + dark * 1.9;      // até ~2,9x
+    const targetGamma = 1 + dark * 0.55;        // abre as sombras
+    const k = this.lightBoost ? 0.6 : 0.22;
+    this.exposure += (targetExposure - this.exposure) * k;
+    this.gamma += (targetGamma - this.gamma) * k;
+    this.stage.setLight(this.exposure, this.gamma);
+  }
+
+  /** Durante o flash da tela o ajuste responde mais rápido. */
+  setLightBoost(on) {
+    this.lightBoost = Boolean(on);
+  }
 
   renderNow() {
     this.stage.render(performance.now());
