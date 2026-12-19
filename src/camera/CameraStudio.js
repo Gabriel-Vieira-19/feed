@@ -45,6 +45,7 @@ export class CameraStudio {
     this.stage.face.hide();
     // câmera nova: a luz recomeça do normal
     this.exposure = 1; this.gamma = 1; this.sensorBoost = false;
+    this.meanSmooth = null; this.highSmooth = null; this.lightFrozen = false;
     this.stage.setLight(1, 1);
     this.stage.setDenoise(0);
     this.running = true;
@@ -136,6 +137,7 @@ export class CameraStudio {
    * Em festa de luz apagada isso é a diferença entre ver o rosto ou não.
    */
   #autoLight(now) {
+    if (this.lightFrozen) return; // durante o registro a luz fica travada: a foto sai como a pessoa viu
     const every = this.lightBoost ? 90 : 260;
     if (now - (this.lightAt || 0) < every) return;
     this.lightAt = now;
@@ -146,35 +148,58 @@ export class CameraStudio {
       this.exposure = 1; this.gamma = 1;
     }
     let mean;
-    let brightShare = 0;
+    let high;
     try {
       this.meterCtx.drawImage(this.video, 0, 0, 24, 24);
       const data = this.meterCtx.getImageData(0, 0, 24, 24).data;
+      const lumas = new Float32Array(data.length / 4);
       let sum = 0;
-      let bright = 0;
-      for (let i = 0; i < data.length; i += 4) {
-        const luma = (data[i] * 0.2126 + data[i + 1] * 0.7152 + data[i + 2] * 0.0722) / 255;
-        sum += luma;
-        if (luma > 0.7) bright += 1;
+      for (let i = 0, j = 0; i < data.length; i += 4, j += 1) {
+        lumas[j] = (data[i] * 0.2126 + data[i + 1] * 0.7152 + data[i + 2] * 0.0722) / 255;
+        sum += lumas[j];
       }
-      mean = sum / (data.length / 4);
-      brightShare = bright / (data.length / 4);
+      mean = sum / lumas.length;
+      lumas.sort();
+      high = lumas[Math.floor(lumas.length * 0.95)]; // "as partes mais claras" (rosto aceso, lâmpada, tela)
     } catch { return; }
-    let dark = Math.min(1, Math.max(0, (0.42 - mean) / 0.34)); // 0 = claro, 1 = bem escuro
-    // Cena com luz forte em parte do quadro (rosto sob uma lâmpada, tela acesa): não clareia.
-    dark *= 1 - Math.min(1, Math.max(0, (brightShare - 0.04) / 0.16));
-    const targetExposure = 1 + dark * 1.5;      // até ~2,5x (o resto vem da curva e do filtro de ruído)
-    const targetGamma = 1 + dark * 0.5;
-    // Para clarear anda devagar; para voltar ao normal anda rápido (saiu do escuro, a imagem não pode ficar lavada).
-    const k = this.lightBoost ? 0.6 : (targetExposure < this.exposure ? 0.55 : 0.22);
-    this.exposure += (targetExposure - this.exposure) * k;
-    this.gamma += (targetGamma - this.gamma) * k;
-    if (Math.abs(this.exposure - 1) < 0.02) { this.exposure = 1; this.gamma = 1; }
-    this.stage.setLight(this.exposure, this.gamma);
-    this.stage.setDenoise(Math.min(1, (this.exposure - 1) / 1.2));
+
+    // Médias suavizadas: ignoram a oscilação de lâmpada/tela e não deixam o ganho ficar subindo e descendo.
+    const f = this.lightBoost ? 0.6 : 0.3;
+    this.meanSmooth = this.meanSmooth == null ? mean : this.meanSmooth + (mean - this.meanSmooth) * f;
+    this.highSmooth = this.highSmooth == null ? high : this.highSmooth + (high - this.highSmooth) * f;
+
+    const dark = Math.min(1, Math.max(0, (0.42 - this.meanSmooth) / 0.34)); // 0 = claro, 1 = bem escuro
+    this.dark = dark;
+    // Teto: o ganho nunca empurra as partes claras (o rosto aceso pela tela, por exemplo) além de ~88% — sem estourar.
+    const ceiling = Math.min(2.5, Math.max(1, 0.88 / Math.max(this.highSmooth, 0.04)));
+    let targetExposure = Math.min(1 + dark * 1.5, ceiling);
+    // Com o flash da tela ligado a luz já vem da tela: o ganho digital quase não entra.
+    if (this.lightBoost) targetExposure = Math.min(targetExposure, 1.2);
+    const targetGamma = 1 + ((targetExposure - 1) / 1.5) * 0.5;
+
+    // Faixa morta: mudanças pequenas são ignoradas (é o que evita a oscilação).
+    if (Math.abs(targetExposure - this.exposure) > 0.07 || (targetExposure === 1 && this.exposure !== 1)) {
+      // Para clarear anda devagar; para escurecer/voltar ao normal anda rápido.
+      const k = this.lightBoost ? 0.6 : (targetExposure < this.exposure ? 0.5 : 0.18);
+      this.exposure += (targetExposure - this.exposure) * k;
+      this.gamma += (targetGamma - this.gamma) * k;
+      if (Math.abs(this.exposure - 1) < 0.03) { this.exposure = 1; this.gamma = 1; }
+      this.stage.setLight(this.exposure, this.gamma);
+      this.stage.setDenoise(Math.min(1, (this.exposure - 1) / 1.2));
+    }
     // exposição do aparelho (Android): liga bem no escuro e desliga com folga quando clareia
     if (!this.sensorBoost && dark > 0.6) { this.sensorBoost = true; this.session.brightenSensor(true); }
     else if (this.sensorBoost && dark < 0.15) { this.sensorBoost = false; this.session.brightenSensor(false); }
+  }
+
+  /** O quanto a cena está escura (0 a 1), para dosar o flash da tela. */
+  get darkness() {
+    return this.dark ?? 0.5;
+  }
+
+  /** Trava/destrava a luz automática (durante foto e boomerang). */
+  freezeLight(on) {
+    this.lightFrozen = Boolean(on);
   }
 
   /** Durante o flash da tela o ajuste responde mais rápido. */

@@ -106,6 +106,10 @@ export async function openCamera({ restore = null, onPublished = () => {}, onSav
   async function lightUp(kind) {
     if (!flashOn || !flashAvailable()) return { off: async () => {}, screen: false };
     if (studio.facing === "user") {
+      // A força do flash acompanha o escuro: com a tela no máximo, num ambiente já meio claro, ele pesa menos e não estoura o rosto.
+      const power = Math.min(1, 0.45 + 0.55 * studio.darkness);
+      screenFlash.style.setProperty("--flash", String(power));
+      root.style.setProperty("--ring-bg", `rgb(${Math.round(10 + 245 * power)}, ${Math.round(24 + 229 * power)}, ${Math.round(46 + 200 * power)})`);
       if (kind === "photo") screenFlash.classList.add("is-on");
       else root.classList.add("is-ringlight");
       studio.setLightBoost(true); // a luz automática responde rápido enquanto a tela ilumina o rosto
@@ -304,14 +308,17 @@ export async function openCamera({ restore = null, onPublished = () => {}, onSav
     try {
       if (mode === "photo") {
         light = await lightUp("photo");
+        studio.freezeLight(true); // a luz fica como a pessoa viu, sem mudar no meio do registro
         if (!light.screen) flash();
         const shot = await studio.capturePhoto();
+        studio.freezeLight(false);
         await light.off(); // apaga logo depois do clique
         capture = { blob: shot.blob, mediaType: "photo", uploadGroupId: uuid(), width: shot.width, height: shot.height };
       } else {
         showNote("Mexa! Gravando…");
         recBar.style.width = "0";
         light = await lightUp("video");
+        studio.freezeLight(true);
         // A barra enche junto com a gravação (a parte que será repetida). Depois, só monta o vai-e-volta.
         const result = await studio.recordBoomerang(progress => {
           if (progress.phase === "capture") recBar.style.width = `${Math.round(progress.value * 100)}%`;
@@ -321,6 +328,7 @@ export async function openCamera({ restore = null, onPublished = () => {}, onSav
             showNote("Montando o boomerang…"); recBar.classList.add("is-busy");
           }
         });
+        studio.freezeLight(false);
         await light.off();
         recBar.classList.remove("is-busy");
         capture = { blob: result.blob, mediaType: "boomerang", uploadGroupId: uuid(), durationMs: result.durationMs, width: result.width, height: result.height };
@@ -338,6 +346,7 @@ export async function openCamera({ restore = null, onPublished = () => {}, onSav
       showReview();
     } catch (error) {
       console.error(error);
+      studio?.freezeLight(false);
       await light.off();
       showNote("");
       recBar.style.width = "0";

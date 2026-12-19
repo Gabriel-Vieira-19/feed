@@ -396,8 +396,8 @@ input[type="range"] { width: 100%; accent-color: var(--color-balada); min-height
 .round-btn[aria-pressed="true"] { background: var(--color-balada) !important; color: var(--color-noite); box-shadow: none; }
 .round-btn[aria-pressed="true"] svg { fill: currentColor; }
 .screen-flash { position: absolute; inset: 0; z-index: 12; pointer-events: none; opacity: 0; background: #fffdf6; transition: opacity .12s ease-out; }
-.screen-flash.is-on { opacity: 1; }
-.studio.is-ringlight .studio-top, .studio.is-ringlight .studio-bottom, .studio.is-ringlight .stage-wrap { background: #fffdf6; }
+.screen-flash.is-on { opacity: var(--flash, 1); }
+.studio.is-ringlight .studio-top, .studio.is-ringlight .studio-bottom, .studio.is-ringlight .stage-wrap { background: var(--ring-bg, #fffdf6); }
 .studio.is-ringlight .studio-top > *, .studio.is-ringlight .studio-bottom > *, .studio.is-ringlight .studio-rail { visibility: hidden; }
 
 /* botão de atualizar o app e bolinha de curtidas novas */
