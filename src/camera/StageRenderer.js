@@ -95,6 +95,42 @@ const FRAGMENT = /* glsl */ `
   }
 `;
 
+/*
+  Redução de ruído (só quando a cena está escura): filtro que preserva bordas na imagem atual
+  + mistura com o quadro anterior onde nada se mexeu. Rodar isso antes do ganho de luz
+  evita que o ganho amplifique o ruído.
+*/
+const DENOISE_FRAGMENT = /* glsl */ `
+  precision highp float;
+  varying vec2 vUv;
+  uniform sampler2D tCur;
+  uniform sampler2D tPrev;
+  uniform vec2 uTexel;
+  uniform float uStrength;
+  uniform float uTemporal;
+  void main() {
+    vec3 cur = texture2D(tCur, vUv).rgb;
+    float sigma = 0.03 + 0.08 * uStrength;
+    vec3 acc = cur;
+    float wsum = 1.0;
+    for (int dy = -1; dy <= 1; dy++) {
+      for (int dx = -1; dx <= 1; dx++) {
+        if (dx == 0 && dy == 0) continue;
+        vec3 s = texture2D(tCur, vUv + vec2(float(dx), float(dy)) * uTexel * 1.6).rgb;
+        vec3 d = s - cur;
+        float w = exp(-dot(d, d) / (2.0 * sigma * sigma));
+        acc += s * w;
+        wsum += w;
+      }
+    }
+    cur = mix(cur, acc / wsum, clamp(uStrength * 1.5, 0.0, 1.0));
+    vec3 prev = texture2D(tPrev, vUv).rgb;
+    float motion = length(cur - prev);
+    float keep = uTemporal * (1.0 - smoothstep(0.04, 0.16, motion));
+    gl_FragColor = vec4(mix(cur, prev, keep), 1.0);
+  }
+`;
+
 const NEUTRAL = {
   brightness: 0,
   contrast: 1,
@@ -166,6 +202,29 @@ export class StageRenderer {
     });
     this.videoScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.videoMaterial));
 
+    // pré-passo de ruído (dois alvos que se alternam: o quadro limpo atual e o anterior)
+    this.denoiseScene = new THREE.Scene();
+    this.denoiseMaterial = new THREE.ShaderMaterial({
+      vertexShader: VERTEX,
+      fragmentShader: DENOISE_FRAGMENT,
+      depthTest: false,
+      depthWrite: false,
+      uniforms: {
+        tCur: { value: null },
+        tPrev: { value: null },
+        uTexel: { value: new THREE.Vector2(1 / 1080, 1 / 1920) },
+        uStrength: { value: 0 },
+        uTemporal: { value: 0 },
+      },
+    });
+    this.denoiseScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.denoiseMaterial));
+    this.targets = [null, null];
+    this.targetIndex = 0;
+    this.denoise = 0;
+    this.denoiseActive = false;
+    this.denoiseFresh = true;
+    this.lastVideoTime = -1;
+
     // camada 2: rosto
     this.face = new FaceScene({ config: faceConfig });
 
@@ -192,6 +251,56 @@ export class StageRenderer {
     this.renderer.setSize(this.width, this.height, false);
     this.videoMaterial.uniforms.uResolution.value.set(this.width, this.height);
     this.face.setAspect(this.width / this.height);
+    this.#resetTargets();
+  }
+
+  #resetTargets() {
+    for (const target of this.targets) target?.dispose();
+    this.targets = [null, null];
+    this.denoiseFresh = true;
+    this.denoiseMaterial.uniforms.uTexel.value.set(1 / this.width, 1 / this.height);
+  }
+
+  #target(index) {
+    if (!this.targets[index]) {
+      this.targets[index] = new THREE.WebGLRenderTarget(this.width, this.height, {
+        minFilter: THREE.LinearFilter,
+        magFilter: THREE.LinearFilter,
+        depthBuffer: false,
+        stencilBuffer: false,
+      });
+    }
+    return this.targets[index];
+  }
+
+  /** 0 = sem filtro; até 1 = cena muito escura. Liga/desliga com folga para não ficar alternando. */
+  setDenoise(strength) {
+    this.denoise = strength;
+    if (!this.denoiseActive && strength > 0.1) { this.denoiseActive = true; this.denoiseFresh = true; }
+    else if (this.denoiseActive && strength < 0.03) { this.denoiseActive = false; this.videoMaterial.uniforms.map.value = this.videoTexture; }
+  }
+
+  #runDenoise() {
+    const video = this.videoTexture?.image;
+    if (!video || video.readyState < 2) return;
+    // O filtro anda no ritmo da câmera: render extra (boomerang) no mesmo quadro só reaproveita o resultado.
+    if (video.currentTime !== this.lastVideoTime || this.denoiseFresh) {
+      this.lastVideoTime = video.currentTime;
+      const prev = this.#target(this.targetIndex);
+      const next = this.#target(1 - this.targetIndex);
+      const u = this.denoiseMaterial.uniforms;
+      u.tCur.value = this.videoTexture;
+      u.tPrev.value = prev.texture;
+      u.uStrength.value = this.denoise;
+      u.uTemporal.value = this.denoiseFresh ? 0 : 0.35 + 0.4 * this.denoise;
+      const r = this.renderer;
+      r.setRenderTarget(next);
+      r.render(this.denoiseScene, this.quadCamera);
+      r.setRenderTarget(null);
+      this.targetIndex = 1 - this.targetIndex;
+      this.denoiseFresh = false;
+    }
+    this.videoMaterial.uniforms.map.value = this.#target(this.targetIndex).texture;
   }
 
   setMirror(mirror) {
@@ -228,6 +337,7 @@ export class StageRenderer {
     const r = this.renderer;
     this.videoMaterial.uniforms.uSeed.value = (time % 1000) * 0.001;
     this.face.tick(time / 1000);
+    if (this.denoiseActive) this.#runDenoise();
     r.clear(true, true, true);
     const pip = this.face.callMode ? this.face.pip : null;
     if (pip) {
@@ -257,6 +367,7 @@ export class StageRenderer {
 
   dispose() {
     this.videoTexture?.dispose();
+    for (const target of this.targets) target?.dispose();
     this.face.dispose();
     this.videoMaterial.dispose();
     this.renderer.dispose();

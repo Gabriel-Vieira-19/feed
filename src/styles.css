@@ -416,3 +416,5 @@ input[type="range"] { width: 100%; accent-color: var(--color-balada); min-height
 
 /* Telas muito estreitas: o nome continua inteiro. */
 @media (max-width: 359px) { .brand strong { font-size: 1.1rem; } .brand-text span { font-size: .7rem; } }
+
+.native-cam { justify-self: start; display: grid; justify-items: center; gap: .15rem; cursor: pointer; }

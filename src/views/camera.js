@@ -193,7 +193,7 @@ export async function openCamera({ restore = null, onPublished = () => {}, onSav
     bottom.innerHTML = `
       <div data-panel-body></div>
       <div class="capture-row">
-        <span></span>
+        ${pick || mode !== "photo" ? "<span></span>" : `<label class="rail-btn native-cam" title="Câmera do celular: flash de verdade e foto em alta qualidade, sem filtros e efeitos"><span class="glass">${icons.camera}</span><small>Nativa</small><input type="file" accept="image/*" capture="environment" hidden data-native /></label>`}
         <button class="shutter" type="button" data-act="shoot" aria-label="${mode === "photo" ? "Tirar foto" : "Gravar boomerang"}"><span>${escapeHtml(shutterLabel())}</span></button>
         <span></span>
       </div>
@@ -223,6 +223,24 @@ export async function openCamera({ restore = null, onPublished = () => {}, onSav
     }
   }
   const presets = () => filtrosConfig.colorPresets;
+
+  // Câmera nativa do celular: usa o flash de verdade e a qualidade total do aparelho (sem filtros nem efeitos).
+  async function onNativePhoto(event) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file || busy) return;
+    if (!file.type.startsWith("image/")) return toast("Escolha uma imagem.", "error");
+    let width = null;
+    let height = null;
+    try {
+      const bitmap = await createImageBitmap(file); // já considera a rotação gravada pelo celular
+      width = bitmap.width; height = bitmap.height; bitmap.close?.();
+    } catch { /* sem medidas: o feed usa o formato padrão */ }
+    capture = { blob: file, mediaType: "photo", uploadGroupId: uuid(), width, height };
+    savePendingCapture(file, { mediaType: "photo", uploadGroupId: capture.uploadGroupId, width, height }).catch(() => {});
+    showReview();
+  }
+  bottom.addEventListener("change", event => { if (event.target.matches?.("[data-native]")) onNativePhoto(event); });
 
   const onControls = async event => {
     if (busy) return;

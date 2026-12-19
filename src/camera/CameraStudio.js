@@ -43,6 +43,10 @@ export class CameraStudio {
     this.stage.attachVideo(this.video);
     this.stage.setMirror(this.session.mirrored);
     this.stage.face.hide();
+    // câmera nova: a luz recomeça do normal
+    this.exposure = 1; this.gamma = 1; this.sensorBoost = false;
+    this.stage.setLight(1, 1);
+    this.stage.setDenoise(0);
     this.running = true;
     this.lastVideoTime = -1;
     this.raf = requestAnimationFrame(this.#tick);
@@ -142,20 +146,35 @@ export class CameraStudio {
       this.exposure = 1; this.gamma = 1;
     }
     let mean;
+    let brightShare = 0;
     try {
       this.meterCtx.drawImage(this.video, 0, 0, 24, 24);
       const data = this.meterCtx.getImageData(0, 0, 24, 24).data;
       let sum = 0;
-      for (let i = 0; i < data.length; i += 4) sum += data[i] * 0.2126 + data[i + 1] * 0.7152 + data[i + 2] * 0.0722;
-      mean = sum / (data.length / 4) / 255;
+      let bright = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        const luma = (data[i] * 0.2126 + data[i + 1] * 0.7152 + data[i + 2] * 0.0722) / 255;
+        sum += luma;
+        if (luma > 0.7) bright += 1;
+      }
+      mean = sum / (data.length / 4);
+      brightShare = bright / (data.length / 4);
     } catch { return; }
-    const dark = Math.min(1, Math.max(0, (0.42 - mean) / 0.34)); // 0 = claro, 1 = bem escuro
-    const targetExposure = 1 + dark * 1.9;      // até ~2,9x
-    const targetGamma = 1 + dark * 0.55;        // abre as sombras
-    const k = this.lightBoost ? 0.6 : 0.22;
+    let dark = Math.min(1, Math.max(0, (0.42 - mean) / 0.34)); // 0 = claro, 1 = bem escuro
+    // Cena com luz forte em parte do quadro (rosto sob uma lâmpada, tela acesa): não clareia.
+    dark *= 1 - Math.min(1, Math.max(0, (brightShare - 0.04) / 0.16));
+    const targetExposure = 1 + dark * 1.5;      // até ~2,5x (o resto vem da curva e do filtro de ruído)
+    const targetGamma = 1 + dark * 0.5;
+    // Para clarear anda devagar; para voltar ao normal anda rápido (saiu do escuro, a imagem não pode ficar lavada).
+    const k = this.lightBoost ? 0.6 : (targetExposure < this.exposure ? 0.55 : 0.22);
     this.exposure += (targetExposure - this.exposure) * k;
     this.gamma += (targetGamma - this.gamma) * k;
+    if (Math.abs(this.exposure - 1) < 0.02) { this.exposure = 1; this.gamma = 1; }
     this.stage.setLight(this.exposure, this.gamma);
+    this.stage.setDenoise(Math.min(1, (this.exposure - 1) / 1.2));
+    // exposição do aparelho (Android): liga bem no escuro e desliga com folga quando clareia
+    if (!this.sensorBoost && dark > 0.6) { this.sensorBoost = true; this.session.brightenSensor(true); }
+    else if (this.sensorBoost && dark < 0.15) { this.sensorBoost = false; this.session.brightenSensor(false); }
   }
 
   /** Durante o flash da tela o ajuste responde mais rápido. */
