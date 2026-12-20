@@ -57,6 +57,7 @@ export class FaceScene {
     this.scene = new THREE.Scene();
     this.camera = new THREE.OrthographicCamera(0, 9 / 16, 1, 0, -10, 10);
     this.aspect = 9 / 16;
+    this.expectedRoll = 0;
     this.group = new THREE.Group();
     this.scene.add(this.group);
     this.backScene = new THREE.Scene(); // fundo da chamada de vídeo
@@ -262,6 +263,11 @@ export class FaceScene {
   }
 
   /** Mede um rosto (lista de {x,y,z} do MediaPipe) em unidades da cena. */
+  /** Quanto o celular está girado (múltiplo de 90°, anti-horário) para a imagem ficar em pé: o rosto aparece girado no sentido oposto. */
+  setUpright(ccwDegrees) {
+    this.expectedRoll = (-ccwDegrees * Math.PI) / 180;
+  }
+
   #measure(landmarks, mirror) {
     const pt = index => {
       const p = landmarks[index];
@@ -272,9 +278,12 @@ export class FaceScene {
     const eyeA = pt(33); const eyeB = pt(263);
     const width = left.distanceTo(right);
     const height = top.distanceTo(chin);
-    // Com a prévia espelhada o olho "B" fica à esquerda na tela: ordena pela posição para o giro nunca virar 180°.
-    const [eyeL, eyeR] = eyeA.x <= eyeB.x ? [eyeA, eyeB] : [eyeB, eyeA];
-    const roll = Math.atan2(eyeR.y - eyeL.y, eyeR.x - eyeL.x);
+    // O giro do rosto é o do eixo entre os olhos, escolhendo o sentido (olho A->B ou B->A) mais perto do "em pé" esperado.
+    // Assim nunca vira 180° nem pula, mesmo com o celular deitado (rosto de lado) ou de cabeça para baixo.
+    let roll = Math.atan2(eyeB.y - eyeA.y, eyeB.x - eyeA.x);
+    const diff = Math.atan2(Math.sin(roll - this.expectedRoll), Math.cos(roll - this.expectedRoll));
+    if (Math.abs(diff) > Math.PI / 2) roll += Math.PI;
+    roll = Math.atan2(Math.sin(roll), Math.cos(roll));
     const face = { cx: (top.x + chin.x) / 2, cy: (top.y + chin.y) / 2, width, height, roll, pt };
     face.cos = Math.cos(roll); face.sin = Math.sin(roll);
     return face;

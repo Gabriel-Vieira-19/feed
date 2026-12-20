@@ -111,6 +111,31 @@ export class CameraStudio {
     this.onResize({ width, height });
   }
 
+  /**
+   * Com o celular deitado o rosto chega de lado (ou de cabeça para baixo) e o detector erra muito.
+   * Então ele olha uma cópia pequena já girada "em pé" e os pontos voltam para o sentido original do vídeo.
+   */
+  #detectFaces(video, ccw) {
+    if (!ccw) return this.tracker.detectAll(video);
+    const long = 480;
+    const k = Math.min(1, long / Math.max(video.videoWidth, video.videoHeight));
+    const w = Math.max(2, Math.round(video.videoWidth * k));
+    const h = Math.max(2, Math.round(video.videoHeight * k));
+    if (!this.detectSrc) this.detectSrc = document.createElement("canvas");
+    if (this.detectSrc.width !== w || this.detectSrc.height !== h) { this.detectSrc.width = w; this.detectSrc.height = h; }
+    this.detectSrc.getContext("2d").drawImage(video, 0, 0, w, h);
+    this.detectTurned = rotateCanvas(this.detectSrc, ccw, this.detectTurned || null);
+    const back = {
+      90: (u, v) => [1 - v, u],
+      180: (u, v) => [1 - u, 1 - v],
+      270: (u, v) => [v, 1 - u]
+    }[ccw];
+    return this.tracker.detectAll(this.detectTurned).map(face => face.map(p => {
+      const [x, y] = back(p.x, p.y);
+      return { x, y, z: p.z };
+    }));
+  }
+
   #tick = now => {
     if (!this.running) return;
     this.raf = requestAnimationFrame(this.#tick);
@@ -125,7 +150,9 @@ export class CameraStudio {
 
     if (this.stage.face.needsFace && this.tracker?.ready && video.currentTime !== this.lastVideoTime) {
       this.lastVideoTime = video.currentTime;
-      this.stage.face.updateFaces(this.tracker.detectAll(video), this.session.mirrored);
+      const upright = this.captureRotation;
+      this.stage.face.setUpright(upright);
+      this.stage.face.updateFaces(this.#detectFaces(video, upright), this.session.mirrored);
     }
     this.#autoLight(now);
     this.stage.render(now);
