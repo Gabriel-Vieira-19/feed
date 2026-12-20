@@ -109,6 +109,7 @@ export class FaceScene {
     this.#resetSlots();
     this.callImage = null;
     this.callAspect = 0;
+    this.callCache = null;
   }
 
   #sprite(texture, { opacity = 1, order = 1, back = false } = {}) {
@@ -235,22 +236,22 @@ export class FaceScene {
     const { pipW, pipH, pipX, pipY } = callMetrics(A);
     this.pip = { x: pipX / A, y: pipY, w: pipW / A, h: pipH };
 
-    // Refaz as texturas só quando o formato do quadro muda (normalmente uma vez).
+    // Refaz as texturas só quando o formato do quadro muda. Cada formato fica guardado (em pé e deitado), para a foto deitada não demorar.
     if (this.callAspect !== A) {
       this.callAspect = A;
-      const fresh = {
-        bg: callBackground(this.callImage, A),
-        overlay: callOverlay(A),
-        pip: pipFrame(A, 0.09),
-      };
+      this.callCache ||= new Map();
+      const key = A.toFixed(4);
+      let fresh = this.callCache.get(key);
+      if (!fresh) {
+        fresh = { bg: callBackground(this.callImage, A), overlay: callOverlay(A), pip: pipFrame(A, 0.09) };
+        this.callCache.set(key, fresh);
+        this.textures.push(fresh.bg, fresh.overlay, fresh.pip);
+      }
       for (const sprite of this.sprites) {
         const texture = fresh[sprite.data.role];
         if (!texture) continue;
-        const old = sprite.mesh.material.map;
         sprite.mesh.material.map = texture;
         sprite.mesh.material.needsUpdate = true;
-        if (old) { this.textures = this.textures.filter(item => item !== old); old.dispose(); }
-        this.textures.push(texture);
       }
     }
 

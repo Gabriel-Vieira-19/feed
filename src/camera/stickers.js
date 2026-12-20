@@ -202,7 +202,7 @@ export function callBackground(image, aspect = 9 / 16) {
  * fora do menu), desenhada em unidades de uma tela de 360 px de largura (u = W / 360), ancorada embaixo.
  */
 export function callOverlay(aspect) {
-  const H = 1280, W = Math.round(H * aspect), u = W / 360;
+  const H = 1280, W = Math.round(H * aspect), u = Math.min(W / 360, H / 640); // em quadro deitado o menu segue o tamanho de uma tela em pé
   const canvas = document.createElement("canvas");
   canvas.width = W; canvas.height = H;
   const ctx = canvas.getContext("2d");

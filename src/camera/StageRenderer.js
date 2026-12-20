@@ -20,6 +20,7 @@ const VERTEX = /* glsl */ `
 const FRAGMENT = /* glsl */ `
   uniform sampler2D map;
   uniform float uMirror;
+  uniform float uRot;
   uniform float uExposure;
   uniform float uGamma;
   uniform float uBrightness;
@@ -53,6 +54,12 @@ const FRAGMENT = /* glsl */ `
       if (dist > 0.0) discard;
     }
     vec2 uv = vUv;
+    // quadro girado (foto tirada deitada): o vídeo entra girado para o quadro já sair em pé
+    if (uRot > 45.0) {
+      if (uRot < 135.0) uv = vec2(vUv.y, 1.0 - vUv.x);
+      else if (uRot < 225.0) uv = vec2(1.0 - vUv.x, 1.0 - vUv.y);
+      else uv = vec2(1.0 - vUv.y, vUv.x);
+    }
     uv.x = mix(uv.x, 1.0 - uv.x, uMirror);
     vec3 c = texture2D(map, uv).rgb;
 
@@ -176,6 +183,7 @@ export class StageRenderer {
       uniforms: {
         map: { value: null },
         uMirror: { value: 0 },
+        uRot: { value: 0 },
         uExposure: { value: 1 },
         uGamma: { value: 1 },
         uBrightness: { value: 0 },
@@ -229,6 +237,7 @@ export class StageRenderer {
     this.face = new FaceScene({ config: faceConfig });
 
     this.videoTexture = null;
+    this.turned = 0;
     this.width = 1080;
     this.height = 1920;
   }
@@ -252,6 +261,17 @@ export class StageRenderer {
     this.videoMaterial.uniforms.uResolution.value.set(this.width, this.height);
     this.face.setAspect(this.width / this.height);
     this.#resetTargets();
+  }
+
+  /**
+   * Monta o quadro já em pé para uma foto tirada com o celular deitado (ccwDegrees = 90, 180 ou 270; 0 volta ao normal).
+   * O quadro troca de largura e altura e os efeitos que dependem do formato (a chamada de vídeo) se refazem nele.
+   */
+  turn(ccwDegrees) {
+    const swap = (ccwDegrees % 180 !== 0) !== (this.turned % 180 !== 0);
+    this.turned = ccwDegrees;
+    this.videoMaterial.uniforms.uRot.value = ccwDegrees;
+    if (swap) this.setSize(this.height, this.width);
   }
 
   #resetTargets() {

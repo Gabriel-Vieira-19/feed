@@ -319,6 +319,20 @@ export class CameraStudio {
   async capturePhoto() {
     this.stage.render(performance.now());
     const rotation = this.captureRotation;
+    if (rotation && this.stage.face.callMode) {
+      // A chamada de vídeo é uma tela inteira (fundo, menu e janelinha): na foto deitada ela é remontada deitada, não só girada.
+      this.stage.turn(rotation);
+      let blob; let width; let height;
+      try {
+        this.stage.render(performance.now());
+        width = this.stage.width; height = this.stage.height;
+        blob = this.stage.toBlob("image/jpeg", filtrosConfig.render.jpegQuality); // o quadro é copiado na hora da chamada
+      } finally {
+        this.stage.turn(0);
+        this.stage.render(performance.now());
+      }
+      return { blob: await blob, width, height };
+    }
     if (!rotation) {
       const blob = await this.stage.toBlob("image/jpeg", filtrosConfig.render.jpegQuality);
       return { blob, width: this.stage.width, height: this.stage.height };
@@ -334,6 +348,17 @@ export class CameraStudio {
     const rotation = this.captureRotation; // o lado vale do começo ao fim da gravação
     let source = this.canvas;
     let renderNow = () => this.renderNow();
+    if (rotation && this.stage.face.callMode) {
+      this.stage.turn(rotation);
+      this.canvas.style.visibility = "hidden"; // o quadro deitado não cabe na tela em pé: some enquanto grava
+      try {
+        return await recordBoomerang({ source: this.canvas, renderNow, settings: filtrosConfig.boomerang, onProgress });
+      } finally {
+        this.stage.turn(0);
+        this.canvas.style.visibility = "";
+        this.renderNow();
+      }
+    }
     if (rotation) {
       const turned = document.createElement("canvas");
       source = turned;
