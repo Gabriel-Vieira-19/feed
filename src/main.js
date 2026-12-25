@@ -15,12 +15,16 @@ import { offerInstallLater } from "./ui/install.js";
 import { BUILD_ID, consumeUpdateResult, onUpdateAvailable, watchForUpdates } from "./lib/updates.js";
 import { manualUpdate } from "./ui/update.js";
 import { renderOnboarding } from "./views/onboarding.js";
+import { renderInstallGate } from "./views/installGate.js";
+import { isIos, isStandalone } from "./lib/push.js";
 import { Stream } from "./views/stream.js";
 
 const NAME_KEY = "feed_display_name";
 const app = document.getElementById("app");
 
 document.title = `${config.appName} · ${config.eventTitle}`;
+// iPhone: manifesto sem endereço inicial fixo, para o ícone guardar a página em que a pessoa estava.
+if (isIos()) document.querySelector('link[rel="manifest"]')?.setAttribute("href", "/manifest-ios.webmanifest");
 
 function renderConfigError(missing) {
   app.innerHTML = `
@@ -38,6 +42,32 @@ function readStoredName() {
 
 function storeName(name) {
   try { localStorage.setItem(NAME_KEY, name); } catch { /* sem armazenamento local */ }
+}
+
+/*
+  O app da tela inicial do iPhone não enxerga o armazenamento do Safari. Para a pessoa não precisar
+  escrever o nome de novo, o nome fica no endereço da página (?n=...&t=...): ao adicionar à tela inicial,
+  o ícone guarda esse endereço. Só vale por 3 horas, para um link copiado e enviado depois não levar o nome de outra pessoa.
+*/
+const CARRY_MS = 3 * 3600 * 1000;
+
+function carryName(name) {
+  try {
+    const url = new URL(location.href);
+    if (url.searchParams.get("admin")) return;
+    url.searchParams.set("n", normalizeName(name));
+    url.searchParams.set("t", String(Date.now()));
+    history.replaceState(null, "", url.pathname + url.search + url.hash);
+  } catch { /* sem história do navegador */ }
+}
+
+function readCarriedName() {
+  try {
+    const params = new URLSearchParams(location.search);
+    const name = normalizeName(params.get("n") || "");
+    const at = Number(params.get("t") || 0);
+    return { name, fresh: name.length >= 2 && Date.now() - at < CARRY_MS && at <= Date.now() + 60_000 };
+  } catch { return { name: "", fresh: false }; }
 }
 
 /* ---------- aplicativo principal ---------- */
@@ -316,16 +346,40 @@ async function bootstrap() {
   const { data } = await getSupabase().auth.getSession();
   if (data.session) profile = await getOwnProfile().catch(() => null);
 
-  if (profile) return startApp(profile);
+  const standalone = isStandalone();
+  const carried = readCarriedName();
 
-  renderOnboarding(app, {
-    prefill: readStoredName(),
-    onSubmit: async displayName => {
-      const session = await ensureAnonymousSession(displayName);
-      storeName(normalizeName(displayName));
-      startApp({ id: session.user.id, display_name: normalizeName(displayName) });
-    },
-  });
+  if (profile) {
+    if (!standalone) carryName(profile.display_name);
+    return startApp(profile);
+  }
+
+  const enter = async displayName => {
+    const clean = normalizeName(displayName);
+    const session = await ensureAnonymousSession(clean);
+    storeName(clean);
+    if (!standalone) carryName(clean);
+    startApp({ id: session.user.id, display_name: clean });
+  };
+
+  // App da tela inicial (iPhone): o nome que a pessoa escreveu no Safari vem no endereço do ícone.
+  if (standalone && carried.fresh) {
+    try {
+      history.replaceState(null, "", "/");
+      await enter(carried.name);
+      return undefined;
+    } catch { /* cai na tela de entrada, já com o nome preenchido */ }
+  }
+
+  const showOnboarding = () => renderOnboarding(app, { prefill: readStoredName() || carried.name, onSubmit: enter });
+
+  // iPhone no Safari: primeiro adicionar à tela inicial, porque o app instalado não enxerga o que o Safari guardou.
+  if (isIos() && !standalone && !sessionStorage.getItem("feed_gate_skip")) {
+    renderInstallGate(app, { onContinue: () => { try { sessionStorage.setItem("feed_gate_skip", "1"); } catch { /* sem armazenamento */ } showOnboarding(); } });
+    return undefined;
+  }
+
+  showOnboarding();
   return undefined;
 }
 

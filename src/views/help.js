@@ -71,6 +71,7 @@ const sections = [
       ["Publiquei, mas não vejo no feed.", "Volte para a aba Feed. Se ainda não aparecer, feche e abra o app. Também confira em Meus cliques."],
       ["Os avisos não chegam.", "Em Perfil, confira se os botões estão ligados e se o navegador deixou as notificações. No iPhone, os avisos só funcionam se o app estiver adicionado à tela inicial."],
       ["O app não atualizou.", "Toque no botão de setas redondas no topo (ou em Atualizar o app agora, em Perfil). Ele busca a versão mais nova e recarrega. Uma bolinha dourada no botão avisa quando tem versão nova. Se mesmo assim nada mudar, feche o app por completo (deslize para fora na lista de apps) e abra de novo."],
+      ["No iPhone, o app pediu meu nome de novo.", "O app da tela inicial do iPhone guarda os dados separados do Safari. Por isso, no iPhone, adicione o app à tela inicial primeiro e escreva seu nome só ao abrir pelo ícone. Se você já tinha entrado no Safari, o ícone novo costuma trazer seu nome sozinho; se pedir, é só escrever de novo. Fotos publicadas antes de instalar ficam no nome antigo."],
       ["Como coloco o app na tela inicial?", "No Android, toque em Adicionar à tela inicial no cartão que aparece ao entrar (ou no menu ⋮ do navegador). No iPhone, abra no Safari, toque em Compartilhar, depois em Adicionar à Tela de Início e em Adicionar. Assim o app abre em tela cheia e recebe os avisos."],
     ],
   },
