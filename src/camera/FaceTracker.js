@@ -3,40 +3,39 @@
   Carregado sob demanda (import dinâmico): quem nunca usa efeitos de rosto não baixa nada disso.
 */
 
+const isIosDevice = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
 export class FaceTracker {
   constructor(faceConfig) {
     this.config = faceConfig;
     this.landmarker = null;
     this.lastTimestamp = 0;
     this.errorCount = 0;
+    this.delegate = null;
+    this.switching = false;
   }
 
   get ready() {
-    return Boolean(this.landmarker) && this.errorCount < 30;
+    return Boolean(this.landmarker) && !this.switching && this.errorCount < 30;
   }
 
   async init() {
     if (this.landmarker) return;
     const { FaceLandmarker, FilesetResolver } = await import("@mediapipe/tasks-vision");
+    this.api = { FaceLandmarker, FilesetResolver };
 
     const pairs = this.config.wasmUrls.map((wasm, index) => [wasm, this.config.modelUrls[index] || this.config.modelUrls[0]]);
+    // No iPhone a GPU do MediaPipe falha em muitos aparelhos (cria, mas não devolve rosto ou dá erro no primeiro quadro):
+    // lá a CPU vem primeiro. Nos outros aparelhos a GPU vem primeiro.
+    const delegates = isIosDevice() ? ["CPU", "GPU"] : ["GPU", "CPU"];
     let lastError = null;
 
     for (const [wasmUrl, modelUrl] of pairs) {
-      // Tenta a GPU primeiro e cai para a CPU se o aparelho não suportar.
-      for (const delegate of ["GPU", "CPU"]) {
+      for (const delegate of delegates) {
         try {
-          const fileset = await FilesetResolver.forVisionTasks(wasmUrl);
-          this.landmarker = await FaceLandmarker.createFromOptions(fileset, {
-            baseOptions: { modelAssetPath: modelUrl, delegate },
-            runningMode: "VIDEO",
-            numFaces: 2,
-            minFaceDetectionConfidence: 0.35,
-            minFacePresenceConfidence: 0.35,
-            minTrackingConfidence: 0.35,
-            outputFacialTransformationMatrixes: true,
-            outputFaceBlendshapes: false,
-          });
+          await this.#create(wasmUrl, modelUrl, delegate);
+          this.source = { wasmUrl, modelUrl };
+          this.delegate = delegate;
           return;
         } catch (error) {
           lastError = error;
@@ -44,6 +43,41 @@ export class FaceTracker {
       }
     }
     throw lastError || new Error("Não foi possível iniciar o rastreamento de rosto.");
+  }
+
+  async #create(wasmUrl, modelUrl, delegate) {
+    const { FaceLandmarker, FilesetResolver } = this.api;
+    const fileset = await FilesetResolver.forVisionTasks(wasmUrl);
+    this.landmarker = await FaceLandmarker.createFromOptions(fileset, {
+      baseOptions: { modelAssetPath: modelUrl, delegate },
+      runningMode: "VIDEO",
+      numFaces: 2,
+      minFaceDetectionConfidence: 0.35,
+      minFacePresenceConfidence: 0.35,
+      minTrackingConfidence: 0.35,
+      outputFacialTransformationMatrixes: false,
+      outputFaceBlendshapes: false,
+    });
+  }
+
+  /** A GPU deu erro no meio do uso: refaz o rastreador na CPU, sem a pessoa precisar fazer nada. */
+  async #fallbackToCpu() {
+    if (this.switching || this.delegate === "CPU" || !this.source) return;
+    this.switching = true;
+    const old = this.landmarker;
+    this.landmarker = null;
+    try { old?.close(); } catch { /* nada a fazer */ }
+    try {
+      await this.#create(this.source.wasmUrl, this.source.modelUrl, "CPU");
+      this.delegate = "CPU";
+      this.errorCount = 0;
+      this.lastTimestamp = 0;
+    } catch (error) {
+      this.errorCount = 99;
+      console.warn("Rastreamento de rosto sem CPU:", error);
+    } finally {
+      this.switching = false;
+    }
   }
 
   /** Devolve { landmarks, matrix } (478 pontos normalizados e a matriz 4x4 da cabeça), ou null se não há rosto neste quadro. */
@@ -59,6 +93,7 @@ export class FaceTracker {
     } catch (error) {
       this.errorCount += 1;
       if (this.errorCount === 1) console.warn("Falha no rastreamento de rosto:", error);
+      if (this.delegate === "GPU") this.#fallbackToCpu();
       return null;
     }
   }
@@ -73,6 +108,7 @@ export class FaceTracker {
     } catch (error) {
       this.errorCount += 1;
       if (this.errorCount === 1) console.warn("Falha no rastreamento de rosto:", error);
+      if (this.delegate === "GPU") this.#fallbackToCpu();
       return [];
     }
   }

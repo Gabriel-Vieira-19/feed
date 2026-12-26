@@ -116,14 +116,16 @@ export class CameraStudio {
    * Então ele olha uma cópia pequena já girada "em pé" e os pontos voltam para o sentido original do vídeo.
    */
   #detectFaces(video, ccw) {
-    if (!ccw) return this.tracker.detectAll(video);
-    const long = 480;
+    // O detector olha sempre uma cópia pequena do quadro (ele reduz tudo de qualquer jeito): isso evita enviar o vídeo
+    // inteiro para o MediaPipe, que em alguns iPhones falha ao ler o vídeo da câmera, e deixa a CPU dos aparelhos mais fracos dar conta.
+    const long = 384;
     const k = Math.min(1, long / Math.max(video.videoWidth, video.videoHeight));
     const w = Math.max(2, Math.round(video.videoWidth * k));
     const h = Math.max(2, Math.round(video.videoHeight * k));
     if (!this.detectSrc) this.detectSrc = document.createElement("canvas");
     if (this.detectSrc.width !== w || this.detectSrc.height !== h) { this.detectSrc.width = w; this.detectSrc.height = h; }
     this.detectSrc.getContext("2d").drawImage(video, 0, 0, w, h);
+    if (!ccw) return this.tracker.detectAll(this.detectSrc);
     this.detectTurned = rotateCanvas(this.detectSrc, ccw, this.detectTurned || null);
     const back = {
       90: (u, v) => [1 - v, u],
@@ -148,11 +150,15 @@ export class CameraStudio {
       this.#fitCanvas(this.lastW, this.lastH);
     }
 
-    if (this.stage.face.needsFace && this.tracker?.ready && video.currentTime !== this.lastVideoTime) {
+    // Aparelho lento: espera um pouco entre uma detecção e outra para a imagem não travar.
+    if (this.stage.face.needsFace && this.tracker?.ready && video.currentTime !== this.lastVideoTime && now >= (this.nextDetectAt || 0)) {
       this.lastVideoTime = video.currentTime;
+      const began = performance.now();
       const upright = this.captureRotation;
       this.stage.face.setUpright(upright);
       this.stage.face.updateFaces(this.#detectFaces(video, upright), this.session.mirrored);
+      const took = performance.now() - began;
+      this.nextDetectAt = took > 45 ? performance.now() + Math.min(120, took * 0.6) : 0;
     }
     this.#autoLight(now);
     this.stage.render(now);
