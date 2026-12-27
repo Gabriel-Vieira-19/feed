@@ -418,3 +418,10 @@ input[type="range"] { width: 100%; accent-color: var(--color-balada); min-height
 @media (max-width: 359px) { .brand strong { font-size: 1.1rem; } .brand-text span { font-size: .7rem; } }
 
 .native-cam { justify-self: start; display: grid; justify-items: center; gap: .15rem; cursor: pointer; }
+
+/* Ajuste do enquadramento das fotos da colagem */
+.adjust-bar { display: grid; gap: .6rem; padding: .5rem 1.25rem; }
+.adjust-bar[hidden] { display: none; }
+.adjust-bar p { margin: 0; font-size: .9rem; color: var(--color-neblina); }
+.adjust-zoom { width: 100%; accent-color: var(--color-balada, #d8b36a); }
+.review-actions[hidden] { display: none; }

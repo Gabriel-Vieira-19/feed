@@ -17,12 +17,16 @@ function roundedPath(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-function drawCover(ctx, image, x, y, w, h) {
+function drawCover(ctx, image, x, y, w, h, frame) {
   const iw = image.width || image.naturalWidth;
   const ih = image.height || image.naturalHeight;
-  const scale = Math.max(w / iw, h / ih);
+  const zoom = Math.max(1, frame?.zoom || 1);
+  const scale = Math.max(w / iw, h / ih) * zoom;
   const sw = w / scale, sh = h / scale;
-  ctx.drawImage(image, (iw - sw) / 2, (ih - sh) / 2, sw, sh, x, y, w, h);
+  // o centro do recorte nunca sai da foto: o quadro sempre fica cheio
+  const sx = Math.min(iw - sw, Math.max(0, (frame?.cx ?? 0.5) * iw - sw / 2));
+  const sy = Math.min(ih - sh, Math.max(0, (frame?.cy ?? 0.5) * ih - sh / 2));
+  ctx.drawImage(image, sx, sy, sw, sh, x, y, w, h);
 }
 
 function star(ctx, cx, cy, r) {
@@ -36,7 +40,7 @@ function star(ctx, cx, cy, r) {
   ctx.fill();
 }
 
-export function drawCollage(ctx, layout, themeId, photos, { scale = 1, showEmpty = false, activeIndex = -1 } = {}) {
+export function drawCollage(ctx, layout, themeId, photos, { scale = 1, showEmpty = false, activeIndex = -1, frames = [], adjustIndex = -1 } = {}) {
   const theme = getTheme(themeId);
   ctx.save();
   ctx.scale(scale, scale);
@@ -61,9 +65,14 @@ export function drawCollage(ctx, layout, themeId, photos, { scale = 1, showEmpty
       ctx.save();
       roundedPath(ctx, slot.x, slot.y, slot.w, slot.h, layout.radius);
       ctx.clip();
-      drawCover(ctx, image, slot.x, slot.y, slot.w, slot.h);
+      drawCover(ctx, image, slot.x, slot.y, slot.w, slot.h, frames[index]);
       ctx.restore();
-      if (!layout.film) {
+      if (index === adjustIndex) {
+        ctx.lineWidth = 8;
+        ctx.strokeStyle = "#d8b36a";
+        roundedPath(ctx, slot.x + 4, slot.y + 4, slot.w - 8, slot.h - 8, layout.radius);
+        ctx.stroke();
+      } else if (!layout.film) {
         ctx.lineWidth = 4;
         ctx.strokeStyle = theme.edge;
         roundedPath(ctx, slot.x, slot.y, slot.w, slot.h, layout.radius);
@@ -111,11 +120,11 @@ export function hitSlot(layout, x, y, displayWidth) {
   return layout.slots.findIndex(s => px >= s.x && px <= s.x + s.w && py >= s.y && py <= s.y + s.h);
 }
 
-export function collageToBlob(layout, themeId, photos) {
+export function collageToBlob(layout, themeId, photos, frames = []) {
   const canvas = document.createElement("canvas");
   canvas.width = layout.w;
   canvas.height = layout.h;
-  drawCollage(canvas.getContext("2d"), layout, themeId, photos, { scale: 1, showEmpty: false });
+  drawCollage(canvas.getContext("2d"), layout, themeId, photos, { scale: 1, showEmpty: false, frames });
   return new Promise((resolve, reject) => {
     canvas.toBlob(blob => (blob ? resolve({ blob, width: layout.w, height: layout.h }) : reject(new Error("Não foi possível montar a colagem."))), "image/jpeg", 0.92);
   });

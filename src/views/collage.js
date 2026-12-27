@@ -1,5 +1,6 @@
 import { layouts, themes, getLayout } from "../collage/layouts.js";
 import { collageToBlob, drawCollage, hitSlot, loadBitmap } from "../collage/compose.js";
+import { DEFAULT_FRAME, autoFrame, cropSize } from "../collage/faceFrame.js";
 import { publishCapture } from "../lib/drive.js";
 import { beginEarly } from "../camera/earlyStream.js";
 import { requestMotionPermission } from "../camera/orientation.js";
@@ -38,6 +39,8 @@ export function mountCollageSection(root, ctx) {
 
 export function openCollageEditor(layout, { getUserId = () => null, onPublished = () => {}, onSaved = () => {} } = {}) {
   const photos = new Array(layout.slots.length).fill(null); // ImageBitmap | <img>
+  const frames = new Array(layout.slots.length).fill(null); // enquadramento de cada foto: { zoom, cx, cy }
+  let adjusting = -1;
   let themeId = "noite";
   let selected = 0;
   let busy = false;
@@ -57,6 +60,14 @@ export function openCollageEditor(layout, { getUserId = () => null, onPublished 
     <div class="collage-stage" data-stage><canvas data-board></canvas></div>
     <div class="collage-bottom">
       <div class="rail" role="group" aria-label="Cor da colagem">${themes.map(t => `<button class="chip" type="button" data-theme="${t.id}" aria-pressed="${t.id === themeId}"><span class="chip-thumb" style="background:${t.bg}"></span><span>${t.label}</span></button>`).join("")}</div>
+      <div class="adjust-bar" data-adjust hidden>
+        <p>Arraste a foto para posicionar o rosto. Use dois dedos ou a barra para aproximar.</p>
+        <input class="adjust-zoom" type="range" min="1" max="3" step="0.01" value="1" aria-label="Aproximar a foto" data-zoom />
+        <div class="two-cols">
+          <button class="btn btn-ghost" type="button" data-center>Centralizar no rosto</button>
+          <button class="btn btn-primary" type="button" data-done>Pronto</button>
+        </div>
+      </div>
       <div class="upload-info" data-info hidden><strong data-label>Preparando</strong><div class="progress"><div data-bar></div></div></div>
       <div class="review-actions">
         <button class="btn btn-primary btn-block" type="button" data-act="publish" disabled>Publicar colagem</button>
@@ -92,7 +103,7 @@ export function openCollageEditor(layout, { getUserId = () => null, onPublished 
 
   function redraw() {
     ctx.clearRect(0, 0, board.width, board.height);
-    drawCollage(ctx, layout, themeId, photos, { scale: board.width / layout.w, showEmpty: true, activeIndex: selected });
+    drawCollage(ctx, layout, themeId, photos, { scale: board.width / layout.w, showEmpty: true, activeIndex: selected, frames, adjustIndex: adjusting });
     const total = layout.slots.length;
     const done = filled();
     publishButton.disabled = busy || done !== total;
@@ -118,6 +129,7 @@ export function openCollageEditor(layout, { getUserId = () => null, onPublished 
       <h2>Quadro ${index + 1}</h2>
       <button class="sheet-option" type="button" data-src="camera"><span>${icons.camera}</span><b>Tirar foto agora</b><small>Com filtros e efeitos da festa, ou sem nada</small></button>
       <button class="sheet-option" type="button" data-src="library"><span>${icons.user}</span><b>Minhas fotos</b><small>Rascunhos e publicações de Meus cliques</small></button>
+      ${photos[index] ? `<button class="sheet-option" type="button" data-src="adjust"><span>${icons.user}</span><b>Ajustar o enquadramento</b><small>Mover e aproximar o rosto neste quadro</small></button>` : ""}
       ${photos[index] ? `<button class="sheet-option" type="button" data-src="clear"><span>${icons.close}</span><b>Esvaziar este quadro</b></button>` : ""}`);
     body.addEventListener("click", event => {
       const option = event.target.closest("[data-src]");
@@ -125,7 +137,8 @@ export function openCollageEditor(layout, { getUserId = () => null, onPublished 
       close();
       if (option.dataset.src === "camera") takePhoto(index);
       else if (option.dataset.src === "library") openLibrary(index);
-      else { photos[index] = null; redraw(); }
+      else if (option.dataset.src === "adjust") startAdjust(index);
+      else { photos[index] = null; frames[index] = null; redraw(); }
     });
   }
 
@@ -156,11 +169,17 @@ export function openCollageEditor(layout, { getUserId = () => null, onPublished 
 
   async function place(index, blob) {
     try {
-      photos[index] = await loadBitmap(blob);
+      const bitmap = await loadBitmap(blob);
+      photos[index] = bitmap;
+      frames[index] = { ...DEFAULT_FRAME };
       // vai para o próximo quadro vazio, para o usuário não precisar procurar
       const next = photos.findIndex(item => !item);
       if (next !== -1) selected = next;
       redraw();
+      // centraliza no rosto assim que o rastreador responder (a colagem já aparece com o recorte padrão)
+      autoFrame(bitmap, layout.slots[index]).then(frame => {
+        if (photos[index] === bitmap) { frames[index] = frame; redraw(); syncAdjust(); }
+      });
     } catch {
       toast("Não foi possível usar essa foto. Tente de novo.", "error");
     }
@@ -206,7 +225,107 @@ export function openCollageEditor(layout, { getUserId = () => null, onPublished 
     observer.observe(root, { childList: true, subtree: true });
   }
 
+  /* ---------- ajuste manual do enquadramento ---------- */
+  const adjustBar = root.querySelector("[data-adjust]");
+  const zoomInput = root.querySelector("[data-zoom]");
+  const actionsBox = root.querySelector(".review-actions");
+
+  function syncAdjust() {
+    if (adjusting !== -1 && frames[adjusting]) zoomInput.value = String(frames[adjusting].zoom);
+  }
+
+  function startAdjust(index) {
+    if (!photos[index]) return;
+    adjusting = index;
+    selected = index;
+    adjustBar.hidden = false;
+    actionsBox.hidden = true;
+    board.style.touchAction = "none";
+    syncAdjust();
+    redraw();
+  }
+
+  function stopAdjust() {
+    adjusting = -1;
+    adjustBar.hidden = true;
+    actionsBox.hidden = false;
+    board.style.touchAction = "";
+    redraw();
+  }
+
+  function moveFrame(dxCss, dyCss) {
+    const frame = frames[adjusting];
+    const image = photos[adjusting];
+    if (!frame || !image) return;
+    const slot = layout.slots[adjusting];
+    const k = layout.w / board.getBoundingClientRect().width; // pixels da colagem por pixel da tela
+    const { iw, ih, scale } = cropSize(image, slot, frame.zoom);
+    frame.cx = Math.min(1, Math.max(0, frame.cx - (dxCss * k) / scale / iw));
+    frame.cy = Math.min(1, Math.max(0, frame.cy - (dyCss * k) / scale / ih));
+    redraw();
+  }
+
+  function setZoom(value) {
+    const frame = frames[adjusting];
+    if (!frame) return;
+    frame.zoom = Math.min(3, Math.max(1, value));
+    zoomInput.value = String(frame.zoom);
+    redraw();
+  }
+
+  const pointers = new Map();
+  let pinchStart = null;
+  board.addEventListener("pointerdown", event => {
+    if (adjusting === -1) return;
+    const rect = board.getBoundingClientRect();
+    const hit = hitSlot(layout, event.clientX - rect.left, event.clientY - rect.top, rect.width);
+    if (hit !== adjusting && pointers.size === 0) return;
+    board.setPointerCapture?.(event.pointerId);
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      pinchStart = { dist: Math.hypot(a.x - b.x, a.y - b.y), zoom: frames[adjusting].zoom };
+    }
+    event.preventDefault();
+  });
+  board.addEventListener("pointermove", event => {
+    if (adjusting === -1 || !pointers.has(event.pointerId)) return;
+    const last = pointers.get(event.pointerId);
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (pointers.size === 2 && pinchStart) {
+      const [a, b] = [...pointers.values()];
+      setZoom(pinchStart.zoom * (Math.hypot(a.x - b.x, a.y - b.y) / pinchStart.dist));
+    } else if (pointers.size === 1) {
+      moveFrame(event.clientX - last.x, event.clientY - last.y);
+    }
+    event.preventDefault();
+  });
+  const endPointer = event => { pointers.delete(event.pointerId); if (pointers.size < 2) pinchStart = null; };
+  board.addEventListener("pointerup", endPointer);
+  board.addEventListener("pointercancel", endPointer);
+  board.addEventListener("wheel", event => {
+    if (adjusting === -1) return;
+    event.preventDefault();
+    setZoom(frames[adjusting].zoom * (event.deltaY < 0 ? 1.06 : 0.94));
+  }, { passive: false });
+  zoomInput.addEventListener("input", () => setZoom(Number(zoomInput.value)));
+  root.querySelector("[data-done]").addEventListener("click", stopAdjust);
+  root.querySelector("[data-center]").addEventListener("click", async event => {
+    const button = event.currentTarget;
+    const index = adjusting;
+    if (index === -1) return;
+    button.disabled = true;
+    const frame = await autoFrame(photos[index], layout.slots[index]);
+    button.disabled = false;
+    if (adjusting !== index) return;
+    frames[index] = frame;
+    syncAdjust();
+    redraw();
+    if (frame.zoom === 1 && frame.cy === DEFAULT_FRAME.cy && frame.cx === DEFAULT_FRAME.cx) toast("Não encontrei um rosto nessa foto. Arraste para ajustar.", "info");
+  });
+
   board.addEventListener("click", event => {
+    if (adjusting !== -1) return;
     const rect = board.getBoundingClientRect();
     const index = hitSlot(layout, event.clientX - rect.left, event.clientY - rect.top, rect.width);
     if (index !== -1) chooseSource(index);
@@ -221,6 +340,8 @@ export function openCollageEditor(layout, { getUserId = () => null, onPublished 
   root.querySelector('[data-act="reset"]').addEventListener("click", () => {
     if (busy) return;
     photos.fill(null);
+    frames.fill(null);
+    stopAdjust();
     selected = 0;
     redraw();
   });
@@ -240,7 +361,7 @@ export function openCollageEditor(layout, { getUserId = () => null, onPublished 
     busy = true;
     redraw();
     try {
-      const { blob, width, height } = await collageToBlob(layout, themeId, photos);
+      const { blob, width, height } = await collageToBlob(layout, themeId, photos, frames);
       const draft = await saveDraft(blob, { kind: "colagem", width, height });
       if (!draft) throw new Error("Não foi possível guardar neste aparelho.");
       toast("Colagem guardada em Meus cliques.");
@@ -266,7 +387,7 @@ export function openCollageEditor(layout, { getUserId = () => null, onPublished 
     const bar = root.querySelector("[data-bar]");
     info.hidden = false;
     try {
-      const { blob, width, height } = await collageToBlob(layout, themeId, photos);
+      const { blob, width, height } = await collageToBlob(layout, themeId, photos, frames);
       const photo = await publishCapture({ blob, mediaType: "photo", uploadGroupId: uuid(), width, height }, progress => {
         label.textContent = progress.label;
         bar.style.width = `${Math.max(2, Math.round(progress.value * 100))}%`;
